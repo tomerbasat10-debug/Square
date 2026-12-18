@@ -1637,6 +1637,7 @@ private fun YouTubeAccountSection(onSignIn: () -> Unit, onChannelChange: () -> U
                     app.youtubeBackend.logOut()
                     // Or the next start opens on the library just signed out of.
                     app.graph.library.forget(dev.lelonio.square.backend.BackendId.YOUTUBE_MUSIC)
+                    app.graph.home.forget()
                 }
             }
         }

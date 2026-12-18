@@ -1,5 +1,6 @@
 package dev.lelonio.square
 
+import dev.lelonio.square.data.repository.HomeRepository
 import dev.lelonio.square.data.repository.LibraryRepository
 
 /**
@@ -14,4 +15,7 @@ class AppGraph(app: SquareApplication) {
 
     /** The listener's library on either service, kept between starts. */
     val library: LibraryRepository = LibraryRepository(app.filesDir)
+
+    /** YouTube Music's home page, its first page kept between starts. */
+    val home: HomeRepository = HomeRepository(app.filesDir)
 }

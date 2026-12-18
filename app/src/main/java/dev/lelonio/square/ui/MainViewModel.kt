@@ -642,6 +642,45 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun readYouTubeHome(replace: Boolean) {
         val backend = container.activeBackend
+        // The home page itself, opened on: the shelves kept from last time come
+        // first, at once, and the fresh ones replace them; see HomeRepository.
+        if (replace && youtubeParams == null) {
+            container.graph.home.load(timeoutMs = LIBRARY_TIMEOUT_MS) {
+                runCatching { backend.homeFeed(cursor = null, params = null) }
+                    .onFailure {
+                        if (it !is kotlinx.coroutines.CancellationException) {
+                            android.util.Log.e(TAG, "youtube home failed: ${chain(it)}", it)
+                        }
+                    }
+                    .getOrThrow()
+            }.collect { load ->
+                val before = _youtubeHome.value
+                _youtubeHome.value = when (load) {
+                    LoadState.Loading -> before.copy(loading = true, error = null)
+                    // Kept shelves, while the fresh ones come: still loading, so
+                    // the page does not ask for more with a continuation that
+                    // may have gone stale.
+                    is LoadState.Content -> before.copy(
+                        rows = load.value.rows,
+                        chips = load.value.chips,
+                        loading = load.refreshing,
+                        loadingMore = false,
+                        error = null,
+                        // A page that failed to refresh has no continuation
+                        // worth trusting; a fresh one has its own.
+                        cursor = if (load.refreshing || load.error != null) null else load.value.cursor,
+                    )
+                    is LoadState.Failed -> before.copy(
+                        loading = false,
+                        loadingMore = false,
+                        error = string(load.error.message),
+                        cursor = null,
+                    )
+                    LoadState.Empty -> before.copy(loading = false, loadingMore = false, cursor = null)
+                }
+            }
+            return
+        }
         val before = _youtubeHome.value
         runCatching {
             backend.homeFeed(
