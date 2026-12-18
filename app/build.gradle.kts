@@ -153,6 +153,8 @@ android {
             // side, and neither one's login or queue is lost to an uninstall.
             if (providers.gradleProperty("square.devBeside").orNull == "true") {
                 applicationIdSuffix = ".dev"
+                // Told apart from the regular app on the home screen.
+                resValue("string", "app_name", "Square DEV")
             }
             // The real key when there is one: a build signed with a different
             // key than the copy already on the phone cannot replace it, and
