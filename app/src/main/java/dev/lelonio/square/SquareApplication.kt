@@ -243,6 +243,9 @@ class SquareApplication : Application(), ImageLoaderFactory {
         )
     }
 
+    /** The new foundation's parts; see [AppGraph]. */
+    val graph: AppGraph by lazy { AppGraph(this) }
+
     /**
      * The stores the first screen waits for, opened while the process is
      * still starting. The encrypted ones ask the phone's keystore for their
