@@ -18,7 +18,13 @@ import android.os.Build
  * mid-range, which costs a flagship nobody has heard of only the frost.
  */
 object DeviceTier {
-    val midRange: Boolean by lazy { !flagship() }
+    private val detected: Boolean by lazy { !flagship() }
+
+    /** Dev builds: set from adb to measure one tier's path on another phone; null is the phone's own. */
+    @Volatile
+    var forced: Boolean? = null
+
+    val midRange: Boolean get() = forced ?: detected
 
     private fun flagship(): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
