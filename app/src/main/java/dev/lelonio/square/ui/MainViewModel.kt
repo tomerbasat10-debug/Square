@@ -4472,79 +4472,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * Detail pages opened over other detail pages, newest last.
-     *
-     * The navigation graph has one route for all of them, so an album opened
-     * from an artist is not a second destination — it is the same screen showing
-     * something else, and back had nowhere to go but out of the screen entirely.
-     * This is that missing history: what the page was before it became this one.
+     * Detail pages opened over other detail pages, and whether a detail page
+     * is the one on screen; see [PageHistory] for the rules.
      */
-    private val pageStack = ArrayDeque<PlaylistState>()
+    private val pageHistory = PageHistory<PlaylistState>(PAGE_HISTORY) { it.uri }
 
-    /**
-     * Whether there is a page behind this one, as something the screen can watch.
-     *
-     * A plain getter is what this was, and it is worth saying why that was a
-     * bug rather than a style: the back handler reads it while it composes, and
-     * nothing about a plain field tells Compose to compose again. Opening an
-     * album from an artist changed the answer and nothing noticed — so the
-     * gesture kept leaving the screen entirely, or kept being swallowed after
-     * the history had run out, which is the "back shows the wrong page" this is
-     * behind.
-     */
-    private val _hasPreviousPage = MutableStateFlow(false)
-    val hasPreviousPage: StateFlow<Boolean> = _hasPreviousPage.asStateFlow()
+    /** Whether there is a page behind this one, as something the screen can watch. */
+    val hasPreviousPage: StateFlow<Boolean> get() = pageHistory.hasPrevious
 
-    /**
-     * How deep into the detail pages the listener has walked.
-     *
-     * Only the screen's own transition uses it, and only to tell a push from a
-     * pop: the two have to move in opposite directions, and one destination
-     * shared by every page means the navigation library cannot say which way
-     * this is going.
-     */
-    private val _pageDepth = MutableStateFlow(0)
-    val pageDepth: StateFlow<Int> = _pageDepth.asStateFlow()
-
-    /**
-     * Whether the detail screen is the one on screen right now.
-     *
-     * What decides whether opening a page pushes the last one onto the history.
-     * Without it the state left behind by a page that was closed minutes ago
-     * still counted as "the page you were on": open a playlist, leave it, open
-     * an artist, press back — and the playlist came back, because it was still
-     * sitting in [_playlist] when the artist was opened.
-     */
-    private var pageOnScreen = false
-
-    /** How many detail screens are composed: two while one replaces another. */
-    private var detailScreens = 0
-
-    /** A page has been asked for whose screen is not up yet. */
-    private var screenAwaited = false
+    /** How deep into the detail pages the listener has walked; see [PageHistory.depth]. */
+    val pageDepth: StateFlow<Int> get() = pageHistory.depth
 
     /** Told by the screen itself; see the detail route. */
-    fun detailShown() {
-        detailScreens++
-        screenAwaited = false
-        pageOnScreen = true
-    }
+    fun detailShown() = pageHistory.shown()
 
     /** The navigation has moved on, though its page may still be on its way out. */
-    fun detailLeft() {
-        pageOnScreen = false
-    }
+    fun detailLeft() = pageHistory.left()
 
     /** And when it goes, so does everything behind it. */
     fun detailClosed() {
-        detailScreens = (detailScreens - 1).coerceAtLeast(0)
         // A page opened while this one was still shrinking away owns what is
         // open now: clearing it here left that one empty, its load cancelled.
-        if (detailScreens > 0 || screenAwaited) return
-        pageOnScreen = false
+        if (!pageHistory.closed()) return
         playlistJob?.cancel()
         _playlist.value = PlaylistState()
-        clearPageHistory()
     }
 
     /**
@@ -4554,18 +4505,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * the page underneath is then a tab, not another detail.
      */
     fun popPage(): Boolean {
-        while (pageStack.isNotEmpty() && pageStack.last().uri == _playlist.value.uri) {
-            pageStack.removeLast()
-        }
-        val previous = pageStack.removeLastOrNull()
-        if (previous == null) {
-            playlistJob?.cancel()
-            return false
-        }
+        val previous = pageHistory.pop(_playlist.value.uri)
         playlistJob?.cancel()
+        if (previous == null) return false
         _playlist.value = previous
-        _hasPreviousPage.value = pageStack.isNotEmpty()
-        _pageDepth.value = pageStack.size
         return true
     }
 
@@ -4576,11 +4519,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * by every tab, so a history left over from the last one would have back
      * walking into a page opened from somewhere the listener has since left.
      */
-    fun clearPageHistory() {
-        pageStack.clear()
-        _hasPreviousPage.value = false
-        _pageDepth.value = 0
-    }
+    fun clearPageHistory() = pageHistory.clear()
 
     /**
      * The phone's own music, read when a page opens, for the local files a
@@ -4703,29 +4642,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (shown.tracks.any { LocalLibrary.isSpotifyLocal(it.uri) }) publishPlaylist(shown)
         }
         // Opened from outside any page: nothing is behind it, and its screen
-        // is still to come.
-        if (!pageOnScreen) {
-            screenAwaited = true
-            clearPageHistory()
-        }
-        // What is on screen now, if it is a different page and a real one. The
-        // list is kept whole rather than re-resolved on the way back: an artist
+        // is still to come. From a page on screen, that page goes behind this
+        // one, kept whole rather than re-resolved on the way back: an artist
         // page is four requests and a discography, and walking back into it
         // should be instant.
-        _playlist.value
-            .takeIf {
-                pageOnScreen && it.uri != null && it.uri != playlist.uri
-            }
-            ?.let {
-                if (pageStack.lastOrNull()?.uri != it.uri) {
-                    pageStack.addLast(it)
-                    // Deep enough to walk back through a listening session, short
-                    // enough that a thousand-track playlist is not held forever.
-                    while (pageStack.size > PAGE_HISTORY) pageStack.removeFirst()
-                    _hasPreviousPage.value = true
-                    _pageDepth.value = pageStack.size
-                }
-            }
+        pageHistory.opening(_playlist.value, playlist.uri)
 
         // A station reopens as the list it already is; see [showStation].
         lastStation?.takeIf { it.uri == playlist.uri }?.let {
@@ -4748,7 +4669,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // Long enough for a gesture carried through to have left the page.
                 kotlinx.coroutines.delay(COUNT_OPENED_AFTER_MS)
             }
-            if (!pageOnScreen) return@launch
+            if (!pageHistory.pageOnScreen) return@launch
             container.playlistOrder.record(playlist.uri)
             container.widgetPlaylists.record(playlist.uri, playlist.name, playlist.artworkUrl, container.activeBackend.id)
             dev.lelonio.square.widget.SquareWidget.refresh(getApplication())
