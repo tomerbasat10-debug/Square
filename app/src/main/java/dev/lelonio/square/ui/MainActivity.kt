@@ -396,59 +396,41 @@ class MainActivity : ComponentActivity() {
             positionMs
         }
 
-        // Offline, the queue is only what can actually be played.
-        //
-        // The rows for the rest are already inert, so nothing here is being
-        // taken away that the listener could have chosen — but a queue is not
-        // only what was tapped. Left whole it would advance into a track that
-        // cannot be fetched, and the silence after a downloaded song would look
-        // like the download had failed rather than like the song after it was
-        // never here. Files on the phone play in every mode; they were never
-        // coming over the network.
-        val reachable = if (!dev.lelonio.square.playback.OfflineMode.active.value) {
-            tracks
-        } else {
-            val here = (application as dev.lelonio.square.SquareApplication)
-                .downloads.files.value
-            tracks.filter { it.uri.startsWith("local:") || it.localFile != null || it.uri in here }
-        }
-
-        // One player plays a queue: Spotify's engine or the phone's own files,
-        // not both. A Spotify playlist's local entries are Spotify's to play —
-        // the engine opens the matched file between the streamed tracks — and
-        // an entry with no file on this phone is left out, as the engine could
-        // only skip it. The phone's own shelf plays on the files' own player.
-        val local = dev.lelonio.square.data.LocalLibrary
-        val tappedLocal = tracks.getOrNull(index)?.uri?.let(local::isLocal) == true
-        val playable = reachable.filter {
-            local.isLocal(it.uri) == tappedLocal && (!local.isSpotifyLocal(it.uri) || it.localFile != null)
-        }
-        if (playable.isEmpty()) return
-
-        // The song that was tapped keeps its place, wherever the filtering left
-        // it; falling back to the top rather than to whatever now sits at the
-        // old index, which would be a different song entirely.
-        val wanted = tracks.getOrNull(index)?.uri
-        val start = playable.indexOfFirst { it.uri == wanted }.coerceAtLeast(0)
+        // Offline, the queue is only what can actually be played; one player
+        // plays a queue, Spotify's engine or the phone's own files; and the
+        // song that was tapped keeps its place. See PlaySelection for each rule.
+        val offline = dev.lelonio.square.playback.OfflineMode.active.value
+        val selection = PlaySelection.select(
+            tracks = tracks,
+            index = index,
+            offline = offline,
+            downloaded = if (offline) {
+                (application as dev.lelonio.square.SquareApplication).downloads.files.value.keys
+            } else {
+                emptySet()
+            },
+        ) ?: return
+        val playable = selection.playable
+        val start = selection.start
+        val tappedLocal = selection.tappedLocal
 
         // Another device playing the account: the song goes there, as in
         // Spotify's own apps, rather than starting here and taking the music
         // away from it. Only when that device will not take it does it play here.
         val remote = dev.lelonio.square.data.RemoteConnect.devices.value
             .firstOrNull { it.active && !it.isThisPhone }
-        val streamable = playable.all { it.uri.startsWith("spotify:track:") || it.uri.startsWith("spotify:episode:") }
+        val streamable = PlaySelection.streamable(playable)
         if (remote != null && dev.lelonio.square.data.RemoteConnect.elsewhereActive.value && streamable) {
-            val from = (start - REMOTE_BEFORE).coerceAtLeast(0)
-            val window = playable.subList(from, minOf(playable.size, start + REMOTE_AFTER)).map { it.uri }
+            val (window, windowStart) = PlaySelection.remoteWindow(playable, start, REMOTE_BEFORE, REMOTE_AFTER)
             val source = contextUri?.takeIf { asContext && it.startsWith("spotify:") }
             lifecycleScope.launch {
                 val sent = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     runCatching {
-                        dev.lelonio.square.playback.soloist.SoloistEngine.playListOn(remote.id, window, start - from, positionMs, source)
+                        dev.lelonio.square.playback.soloist.SoloistEngine.playListOn(remote.id, window, windowStart, positionMs, source)
                     }.getOrDefault(false)
                 }
                 if (sent) {
-                    android.util.Log.i("SquareUi", "played on ${remote.name}: ${window.size} songs at ${start - from}")
+                    android.util.Log.i("SquareUi", "played on ${remote.name}: ${window.size} songs at $windowStart")
                 } else {
                     android.util.Log.w("SquareUi", "${remote.name} would not play it; playing here")
                     playHere(player, playable, start, positionMs, contextUri, asContext, contextLabel, tappedLocal)

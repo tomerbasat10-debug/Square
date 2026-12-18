@@ -1,0 +1,35 @@
+name: Tests
+
+# Unit, characterisation and screenshot tests on every push and pull request.
+# A screenshot that differs from app/src/test/screenshots fails the run, and
+# the comparison images are kept as an artifact. See docs/testing.md.
+on:
+  push:
+  pull_request:
+
+jobs:
+  jvm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup
+
+      - name: Unit and screenshot tests
+        run: ./gradlew :app:verifyRoborazziDebug --stacktrace
+
+      - name: Describe screenshot differences
+        if: failure()
+        run: |
+          pip install --quiet pillow
+          python3 .github/scripts/describe_screenshot_diffs.py
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: screenshot-diffs-${{ github.sha }}
+          path: |
+            app/build/outputs/roborazzi
+            app/build/reports/tests
+          retention-days: 14
