@@ -80,6 +80,16 @@ The `cargoBuild` task cross-compiles the core and copies the `.so` files into
 `app/src/main/jniLibs`. To iterate faster, cut `nativeAbis` in
 `app/build.gradle.kts` down to `arm64-v8a`.
 
+The build compiles against SDK platform 37 (`platforms;android-37.0` in
+sdkmanager). If Gradle says *Failed to find target with hash string
+'android-37'*, your sdkmanager installed the platform under the newer
+`android-37.0` name, which AGP 8.13 does not look for: rename
+`platforms/android-37.0` to `platforms/android-37` and set `api-level` to `37`
+in its `package.xml` (and `AndroidVersion.ApiLevel=37` in `source.properties`).
+
+Tests (unit, characterisation and screenshot tests) and the performance
+benchmarks are described in [testing.md](testing.md).
+
 ## Signing a release build
 
 The release build is signed with a real key when `keystore.properties` exists

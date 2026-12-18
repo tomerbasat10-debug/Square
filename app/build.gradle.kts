@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.roborazzi)
 }
 
 /**
@@ -155,6 +156,18 @@ android {
         }
     }
 
+    testOptions {
+        unitTests {
+            // Robolectric (the screenshot tests and anything else under
+            // src/test that needs a real Context) reads the merged resources.
+            isIncludeAndroidResources = true
+            all {
+                // Rendering whole screens takes more than the default heap.
+                it.maxHeapSize = "4g"
+            }
+        }
+    }
+
     lint {
         // Runs on demand (`./gradlew lint`) rather than inside every release
         // build. It is 50 seconds of a build whose output is a local test
@@ -215,6 +228,15 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     // The real org.json for the JVM tests: android.jar carries only stubs.
     testImplementation("org.json:json:20240303")
+    // Screenshot tests that lock the look: Roborazzi on Robolectric, so they
+    // run on any machine and in CI without a phone. See docs/testing.md.
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(libs.roborazzi.junit.rule)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    debugImplementation(libs.compose.ui.test.manifest)
     implementation(libs.timber)
     // The Jam's invite as a QR code; see JamSection.
     implementation("com.google.zxing:core:3.5.3")
