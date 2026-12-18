@@ -91,6 +91,11 @@
     <string name="jump_back_in">Pick up where you left off</string>
     <string name="new_from_your_artists">New from your artists</string>
     <string name="all_time_favourites">Your all-time favourites</string>
+    <string name="error_offline">No connection.</string>
+    <string name="error_timed_out">The service took too long to answer.</string>
+    <string name="error_signed_out">You were signed out. Sign in again to see your library.</string>
+    <string name="error_rate_limited">Too many requests. Try again in a minute.</string>
+    <string name="error_unknown">Something went wrong.</string>
     <string name="cannot_connect">Could not reach Spotify.</string>
     <string name="rootlist_unavailable">playlists unavailable</string>
 

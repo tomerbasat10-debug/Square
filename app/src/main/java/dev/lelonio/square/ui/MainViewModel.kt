@@ -21,7 +21,9 @@ import dev.lelonio.square.data.AddTracksRequestDto
 import dev.lelonio.square.data.IdsDto
 import dev.lelonio.square.data.RemoveTracksRequestDto
 import dev.lelonio.square.data.TrackUriDto
+import dev.lelonio.square.core.LoadState
 import dev.lelonio.square.data.CatalogPlaylist
+import dev.lelonio.square.data.repository.LibraryRepository
 import dev.lelonio.square.data.HomeShelf
 import dev.lelonio.square.data.SpotifyHome
 import dev.lelonio.square.data.CatalogTrack
@@ -2696,7 +2698,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // next account signs in.
         contextCache.clear()
         viewModelScope.launch { container.contextCache.clear() }
-        librarySnapshotFile().delete()
+        libraryRepository.forget(BackendId.SPOTIFY)
         _playlist.value = PlaylistState()
         _feed.value = FeedState()
         // Signed out of Spotify while playing from somewhere else leaves that
@@ -2751,36 +2753,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return launchRefresh().also { inFlight = it }
     }
 
+    /** The library on either service, kept between starts; see LibraryRepository. */
+    private val libraryRepository get() = container.graph.library
+
     /**
-     * The library as it was last read, kept on disk so the app opens on it.
+     * Spotify's library as it was last read, so the app opens on it.
      *
      * A start used to be a spinner until Spotify answered, and with signal but
      * no data it never did. Now the page is the listener's own library from
      * the first frame, and Spotify's answer, when it comes, replaces it.
      */
-    @kotlinx.serialization.Serializable
-    private data class LibrarySnapshot(val displayName: String, val playlists: List<CatalogPlaylist>, val avatarUrl: String? = null)
+    private suspend fun readLibrarySnapshot(): UiState.Ready? =
+        libraryRepository.cached(BackendId.SPOTIFY)?.let { it.toReady() }
 
-    private fun librarySnapshotFile() = java.io.File(getApplication<SquareApplication>().filesDir, "library-snapshot.json")
+    private suspend fun keepLibrarySnapshot(ready: UiState.Ready) =
+        libraryRepository.keep(BackendId.SPOTIFY, ready.toLibrary())
 
-    private suspend fun readLibrarySnapshot(): UiState.Ready? = withContext(Dispatchers.IO) {
-        runCatching {
-            val kept = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
-                .decodeFromString<LibrarySnapshot>(librarySnapshotFile().readText())
-            UiState.Ready(kept.displayName, withLocalFiles(kept.playlists), kept.avatarUrl)
-        }.getOrNull()
-    }
+    private fun LibraryRepository.Library.toReady() =
+        UiState.Ready(displayName, withLocalFiles(playlists), avatarUrl)
 
-    private suspend fun keepLibrarySnapshot(ready: UiState.Ready) = withContext(Dispatchers.IO) {
-        runCatching {
-            librarySnapshotFile().writeText(
-                kotlinx.serialization.json.Json.encodeToString(
-                    LibrarySnapshot.serializer(),
-                    LibrarySnapshot(ready.displayName, ready.playlists, ready.avatarUrl),
-                ),
-            )
-        }
-    }
+    private fun UiState.Ready.toLibrary() =
+        LibraryRepository.Library(displayName, playlists, avatarUrl)
 
     private fun launchRefresh() = viewModelScope.launch {
         val backend = container.activeBackend
@@ -2803,32 +2796,39 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             // No access point to wait for and no Premium account to check: this
             // backend is usable at once, and signing in only adds the library.
-            _state.value = UiState.Loading
-            // Before the library is asked for: a session that has come loose
-            // reads as an empty library otherwise, with nothing on screen to
-            // say the account is the thing that needs attention.
             //
-            // Both bounded, as Spotify's are: with signal and no data neither
-            // answers, and the page waited on them for as long as it was open.
-            runCatching { withTimeout(LIBRARY_TIMEOUT_MS) { backend.refreshAuth() } }
-            val name = (backend.authState.value as? BackendAuthState.LoggedIn)?.displayName
-            runCatching { withTimeout(LIBRARY_TIMEOUT_MS) { backend.playlists() } }
-                .onSuccess { playlists ->
-                    _state.value = UiState.Ready(
-                        displayName = name.orEmpty(),
-                        playlists = withLocalFiles(playlists),
-                    )
-                }
-                .onFailure {
-                    android.util.Log.w(TAG, "youtube library unavailable: ${describe(it)}")
+            // The library last read comes first, at once, as Spotify's does;
+            // see LibraryRepository. Without it the page, and the home page
+            // behind it, was a spinner on every start until YouTube answered.
+            libraryRepository.load(BackendId.YOUTUBE_MUSIC, timeoutMs = 2 * LIBRARY_TIMEOUT_MS) {
+                // Before the library is asked for: a session that has come loose
+                // reads as an empty library otherwise, with nothing on screen to
+                // say the account is the thing that needs attention.
+                //
+                // Both bounded, as Spotify's are: with signal and no data neither
+                // answers, and the page waited on them for as long as it was open.
+                runCatching { withTimeout(LIBRARY_TIMEOUT_MS) { backend.refreshAuth() } }
+                val name = (backend.authState.value as? BackendAuthState.LoggedIn)?.displayName
+                val playlists = runCatching { withTimeout(LIBRARY_TIMEOUT_MS) { backend.playlists() } }
+                    .onFailure { android.util.Log.w(TAG, "youtube library unavailable: ${chain(it)}") }
+                    .getOrThrow()
+                LibraryRepository.Library(displayName = name.orEmpty(), playlists = playlists)
+            }.collect { load ->
+                when (load) {
+                    LoadState.Loading -> _state.value = UiState.Loading
+                    is LoadState.Content -> _state.value = load.value.toReady()
                     // Not a failure worth a whole error screen: the library is
                     // the one part that needs an account, and everything else
                     // on this backend works without one. What was downloaded is
                     // still listed, since that much needs no connection.
-                    _state.value = offlineLibrary()
-                        ?.let { it.copy(displayName = name.orEmpty().ifEmpty { it.displayName }) }
-                        ?: UiState.Ready(displayName = name.orEmpty(), playlists = withLocalFiles(emptyList()))
+                    is LoadState.Failed, LoadState.Empty -> {
+                        val name = (backend.authState.value as? BackendAuthState.LoggedIn)?.displayName
+                        _state.value = offlineLibrary()
+                            ?.let { it.copy(displayName = name.orEmpty().ifEmpty { it.displayName }) }
+                            ?: UiState.Ready(displayName = name.orEmpty(), playlists = withLocalFiles(emptyList()))
+                    }
                 }
+            }
             // The other two shelves of the same library. They read the active
             // backend and empty themselves for one that keeps neither, which is
             // also what clears Spotify's off the screen when the source changes.

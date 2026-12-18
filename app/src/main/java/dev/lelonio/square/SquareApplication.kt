@@ -195,6 +195,9 @@ class SquareApplication : Application(), ImageLoaderFactory {
         )
     }
 
+    /** The new foundation's parts; see [AppGraph]. */
+    val graph: AppGraph by lazy { AppGraph(this) }
+
     val tokenStore: TokenStore by lazy { TokenStore(this) }
 
     /**

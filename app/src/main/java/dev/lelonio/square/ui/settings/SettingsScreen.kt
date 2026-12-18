@@ -1633,7 +1633,11 @@ private fun YouTubeAccountSection(onSignIn: () -> Unit, onChannelChange: () -> U
                 label = stringResource(R.string.youtube_sign_out),
                 selected = false,
             ) {
-                scope.launch { app.youtubeBackend.logOut() }
+                scope.launch {
+                    app.youtubeBackend.logOut()
+                    // Or the next start opens on the library just signed out of.
+                    app.graph.library.forget(dev.lelonio.square.backend.BackendId.YOUTUBE_MUSIC)
+                }
             }
         }
     }
