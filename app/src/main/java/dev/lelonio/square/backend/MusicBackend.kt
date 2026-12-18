@@ -6,6 +6,7 @@ import dev.lelonio.square.data.CatalogTrack
 import dev.lelonio.square.data.SearchItem
 import dev.lelonio.square.data.SearchResults
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.serialization.Serializable
 
 /** Which backend supplies catalogue and playback. */
 enum class BackendId { SPOTIFY, YOUTUBE_MUSIC }
@@ -38,6 +39,7 @@ data class SearchLabels(
  * themselves build a row, and a row that mixed the two would have no single
  * answer to what tapping it does.
  */
+@Serializable
 data class HomeRow(
     val title: String,
     val tracks: List<CatalogTrack> = emptyList(),
@@ -60,6 +62,7 @@ data class HomeRow(
  * [params] is the service's own token for that view, passed straight back when
  * the chip is picked. Null on the chip that clears the filter.
  */
+@Serializable
 data class HomeChip(val title: String, val params: String?)
 
 /**
