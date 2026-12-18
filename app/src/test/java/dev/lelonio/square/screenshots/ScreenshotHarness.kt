@@ -12,6 +12,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
+import dev.lelonio.square.playback.OfflineMode
 import dev.lelonio.square.ui.components.LocalTabAccount
 import dev.lelonio.square.ui.components.TabAccount
 import dev.lelonio.square.ui.glass.GlassEffectConfig
@@ -67,17 +68,31 @@ fun AppFrame(look: Look, content: @Composable (backdrop: Backdrop) -> Unit) {
     }
 }
 
+/** Longer than the longest wall-clock window in the glass (BackdropFreeze, 900 ms). */
+private const val GLASS_WALL_CLOCK_MS = 1_200L
+
 /** Sets [content] in an [AppFrame] and records it as `<name>_<look>.png`. */
 fun ComposeContentTestRule.snap(
     name: String,
     look: Look,
     content: @Composable (backdrop: Backdrop) -> Unit,
 ) {
+    // Online, whatever an earlier test left in this process-wide state.
+    OfflineMode.setManual(false)
+    OfflineMode.setNoSession(false)
+    OfflineMode.setSlow(false)
     mainClock.autoAdvance = false
     setContent { AppFrame(look) { content(it) } }
     // Let entry animations settle on a fixed clock, so every run draws the
     // same frame.
     mainClock.advanceTimeBy(2_000)
+    waitForIdle()
+    // The glass times its hand-over fades and capture holds on the wall clock
+    // (System.nanoTime in DrawBackdropModifier, BackdropFreeze), not on the
+    // test's: up to 0.9 s. Wait that out for real and draw a few more frames,
+    // so a slow machine and a fast one capture the same settled glass.
+    Thread.sleep(GLASS_WALL_CLOCK_MS)
+    mainClock.advanceTimeBy(100)
     waitForIdle()
     onRoot().captureRoboImage("src/test/screenshots/${name}_${look.name.lowercase()}.png")
 }

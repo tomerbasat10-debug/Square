@@ -45,6 +45,13 @@ How the screens are run:
   as if the engine had not connected yet.
 - `ShadowSoloistRuntime` stands in for the Soloist runtime check, which reads
   a native library directory Robolectric does not have.
+- `ShadowNetworkWatch` keeps SquareApplication from starting its network
+  watch and SessionKeeper's reconnect loop. With no engine, that loop set the
+  process-wide `OfflineMode` on its own schedule, and the offline banner then
+  appeared in whichever later capture it overlapped. The harness also resets
+  `OfflineMode` before every capture.
+- The glass times some fades on the wall clock rather than the test clock, so
+  each capture also waits 1.2 s of real time before the last frames are drawn.
 - Images are never fetched: every artwork URL in the fixtures is null, so each
   picture shows its placeholder and every run draws the same pixels.
 - The compose clock is stopped and advanced by a fixed two seconds before each
