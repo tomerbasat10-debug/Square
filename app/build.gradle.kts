@@ -147,6 +147,15 @@ android {
             // The glass's switches from adb, to measure one against the other
             // without a build each: see SquareApplication.
             buildConfigField("boolean", "GLASS_FLAGS", "true")
+            // `-Psquare.devBeside=true` installs it as its own app beside the
+            // one in daily use, for a phone whose copy is signed with a key
+            // this machine does not have: the two can then be measured side by
+            // side, and neither one's login or queue is lost to an uninstall.
+            if (providers.gradleProperty("square.devBeside").orNull == "true") {
+                applicationIdSuffix = ".dev"
+                // Told apart from the regular app on the home screen.
+                resValue("string", "app_name", "Square DEV")
+            }
             // The real key when there is one: a build signed with a different
             // key than the copy already on the phone cannot replace it, and
             // uninstalling first would take the login and the saved queue with

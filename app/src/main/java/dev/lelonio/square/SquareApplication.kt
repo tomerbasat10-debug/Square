@@ -69,6 +69,14 @@ class SquareApplication : Application(), ImageLoaderFactory {
                         if (intent.hasExtra("cachedpane")) {
                             dev.lelonio.square.ui.perf.FrameRate.cachedMorphPane = intent.getBooleanExtra("cachedpane", true)
                         }
+                        // "mid", "flagship", or anything else for the phone's own.
+                        if (intent.hasExtra("tier")) {
+                            dev.lelonio.square.ui.perf.DeviceTier.forced = when (intent.getStringExtra("tier")) {
+                                "mid" -> true
+                                "flagship" -> false
+                                else -> null
+                            }
+                        }
                         if (intent.hasExtra("freeze")) {
                             dev.lelonio.square.ui.perf.FrameRate.freezeAll = intent.getBooleanExtra("freeze", false)
                         }
@@ -194,6 +202,9 @@ class SquareApplication : Application(), ImageLoaderFactory {
             kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob()),
         )
     }
+
+    /** The new foundation's parts; see [AppGraph]. */
+    val graph: AppGraph by lazy { AppGraph(this) }
 
     val tokenStore: TokenStore by lazy { TokenStore(this) }
 

@@ -1814,13 +1814,18 @@ fun SquareApp(
                     Modifier
                         .fillMaxSize()
                         // Kept as one picture while the player opens or shuts
-                        // over it, on a phone whose GPU cannot draw the page
-                        // afresh under the player on every frame: nothing on it
-                        // moves meanwhile, and a buffer of its own is drawn
-                        // again only when something in it does. See FrameRate.
+                        // over it: nothing on it moves meanwhile, and a buffer
+                        // of its own is drawn again only when something in it
+                        // does. See FrameRate.
+                        //
+                        // On every phone, not only mid-range ones: on a Galaxy
+                        // S25 Ultra the page drawn afresh under the moving
+                        // player cost 26% of the animation's frames, and 16.5%
+                        // with this, measured with gfxinfo on the phone. The
+                        // picture is the page's own pixels, so nothing looks
+                        // different.
                         .graphicsLayer {
                             compositingStrategy = if (
-                                dev.lelonio.square.ui.perf.DeviceTier.midRange &&
                                 dev.lelonio.square.ui.perf.FrameRate.cacheLayers &&
                                 expand.value > 0.001f && expand.value < 0.999f
                             ) {
