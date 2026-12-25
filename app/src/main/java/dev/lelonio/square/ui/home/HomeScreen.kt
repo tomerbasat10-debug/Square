@@ -873,6 +873,8 @@ private fun Header(
                 // reading at a glance; it shrinks a little as the header
                 // collapses rather than leaving, because a bar with nothing in
                 // it says nothing about where you are.
+                // It shrinks towards the side the page starts on, and stays on its margin.
+                val startSide = if (androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl) 1f else 0f
                 AppLockup(
                     // Larger than the bare mark was: the glass around it is
                     // part of the shape now, and the drawing inside has to stay
@@ -887,7 +889,7 @@ private fun Header(
                             val scale = 1f - 0.22f * collapse()
                             scaleX = scale
                             scaleY = scale
-                            transformOrigin = TransformOrigin(0f, 0.5f)
+                            transformOrigin = TransformOrigin(startSide, 0.5f)
                         },
                 )
             }
