@@ -1,6 +1,6 @@
 package dev.lelonio.square.ui.onboarding
 
-import dev.lelonio.square.ui.tv.tvTurns
+import dev.lelonio.square.ui.theme.turnsWithPage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -154,7 +154,7 @@ private fun SourceCard(
             modifier = Modifier
                 .align(Alignment.CenterVertically)
                 .padding(start = 8.dp)
-                .tvTurns()
+                .turnsWithPage()
                 .size(18.dp),
         )
     }

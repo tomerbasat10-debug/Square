@@ -1,6 +1,6 @@
 package dev.lelonio.square.ui.browse
 
-import dev.lelonio.square.ui.tv.tvTurns
+import dev.lelonio.square.ui.theme.turnsWithPage
 import dev.lelonio.square.ui.tv.tvFocus
 import dev.lelonio.square.ui.components.arrives
 import dev.lelonio.square.ui.components.Piece
@@ -533,7 +533,7 @@ private fun Heading(text: String, more: Boolean = false) {
                 tint = InkDim,
                 modifier = Modifier
                     .padding(start = 6.dp)
-                    .tvTurns()
+                    .turnsWithPage()
                     .size(15.dp),
             )
         }

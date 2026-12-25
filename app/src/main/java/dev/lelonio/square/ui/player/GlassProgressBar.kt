@@ -95,7 +95,7 @@ fun GlassProgressBar(
      * close to one lands on it.
      */
     marks: List<Long> = emptyList(),
-) = dev.lelonio.square.ui.tv.TvTransport {
+) = dev.lelonio.square.ui.theme.Transport {
     Bar(positionMs, durationMs, onSeek, accentColor, trackColor, modifier, backdrop, onScrub, marks)
 }
 

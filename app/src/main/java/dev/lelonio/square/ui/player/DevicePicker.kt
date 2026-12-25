@@ -219,7 +219,7 @@ fun DeviceList(
 }
 
 @Composable
-private fun ConnectTransport(enabled: Boolean, onControl: (ConnectControl) -> Unit) {
+private fun ConnectTransport(enabled: Boolean, onControl: (ConnectControl) -> Unit) = dev.lelonio.square.ui.theme.Transport {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 22.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,

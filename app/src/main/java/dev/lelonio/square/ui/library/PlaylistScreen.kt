@@ -1,6 +1,6 @@
 package dev.lelonio.square.ui.library
 
-import dev.lelonio.square.ui.tv.tvTurns
+import dev.lelonio.square.ui.theme.turnsWithPage
 import dev.lelonio.square.ui.tv.tvRow
 import dev.lelonio.square.ui.tv.tvDownTo
 import androidx.compose.ui.focus.focusRequester
@@ -2136,7 +2136,7 @@ fun PlaylistScreen(
                 PhosphorIcons.Bold.CaretLeft,
                 contentDescription = stringResource(R.string.back),
                 tint = chromeInk,
-                modifier = Modifier.tvTurns().size(20.dp),
+                modifier = Modifier.turnsWithPage().size(20.dp),
             )
         }
 
@@ -3638,7 +3638,7 @@ private fun SectionHeader(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
                     .padding(start = 6.dp)
-                    .tvTurns()
+                    .turnsWithPage()
                     .size(16.dp)
                     .graphicsLayer { rotationZ = turn },
             )

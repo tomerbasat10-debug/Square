@@ -2,7 +2,7 @@
 
 package dev.lelonio.square.ui.settings
 
-import dev.lelonio.square.ui.tv.tvTurns
+import dev.lelonio.square.ui.theme.turnsWithPage
 import dev.lelonio.square.ui.tv.Tv
 import dev.lelonio.square.ui.tv.tvFocus
 import dev.lelonio.square.ui.tv.tvFirst
@@ -328,7 +328,7 @@ fun SettingsScreen(
                 backdrop = backdrop,
                 modifier = Modifier.arrives("button"),
             ) {
-                Icon(PhosphorIcons.Regular.ArrowLeft, contentDescription = stringResource(R.string.back), modifier = Modifier.tvTurns())
+                Icon(PhosphorIcons.Regular.ArrowLeft, contentDescription = stringResource(R.string.back), modifier = Modifier.turnsWithPage())
             }
             Text(
                 stringResource(shown?.title ?: R.string.settings),
@@ -1376,7 +1376,7 @@ private fun SettingsIndex(
                 PhosphorIcons.Regular.CaretRight,
                 contentDescription = null,
                 tint = InkDim,
-                modifier = Modifier.arrives("chip").tvTurns().size(18.dp),
+                modifier = Modifier.arrives("chip").turnsWithPage().size(18.dp),
             )
         }
         }
@@ -1628,7 +1628,7 @@ private fun PageRow(title: String, summary: String, onClick: () -> Unit) {
             PhosphorIcons.Regular.CaretRight,
             contentDescription = null,
             tint = InkDim,
-            modifier = Modifier.tvTurns().size(18.dp),
+            modifier = Modifier.turnsWithPage().size(18.dp),
         )
     }
 }

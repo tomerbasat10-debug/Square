@@ -373,7 +373,7 @@ fun FloatingMiniPlayer(
 
 /** The line itself, on its own: it slides to each song's colour, and composes nothing but itself while it does. */
 @Composable
-private fun ProgressLine(progress: () -> Float, trackColor: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier) {
+private fun ProgressLine(progress: () -> Float, trackColor: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier) = dev.lelonio.square.ui.theme.Transport {
     androidx.compose.material3.LinearProgressIndicator(
         progress = progress,
         modifier = modifier,

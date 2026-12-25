@@ -271,15 +271,17 @@ fun MiniPlayer(
 
             // A hairline of progress rather than a full seek bar: enough to see
             // where the track is without inviting a drag in a 42dp-tall row.
-            LinearProgressIndicator(
-                progress = progress,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(2.dp),
-                color = dev.lelonio.square.ui.theme.Accent,
-                trackColor = MiniPlayerInk.copy(alpha = 0.18f),
-                drawStopIndicator = {},
-            )
+            dev.lelonio.square.ui.theme.Transport {
+                LinearProgressIndicator(
+                    progress = progress,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(2.dp),
+                    color = dev.lelonio.square.ui.theme.Accent,
+                    trackColor = MiniPlayerInk.copy(alpha = 0.18f),
+                    drawStopIndicator = {},
+                )
+            }
             }
         }
     }

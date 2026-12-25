@@ -2,7 +2,10 @@ package dev.lelonio.square.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -56,3 +59,17 @@ internal fun TextStyle.ownDirection(): TextStyle =
 @Composable
 internal fun pageSide(end: Boolean = false): TextAlign =
     if ((LocalLayoutDirection.current == LayoutDirection.Rtl) != end) TextAlign.Right else TextAlign.Left
+
+/** An arrow that says back or onward, turned to where that is on a page read from the right. */
+@Composable
+fun Modifier.turnsWithPage(): Modifier =
+    if (LocalLayoutDirection.current == LayoutDirection.Rtl) scale(scaleX = -1f, scaleY = 1f) else this
+
+/**
+ * A song's transport and its bar, which run from the left in every language: on
+ * a page read from the right their places swapped and their icons did not, and
+ * "next" stood on the left pointing right, at pause.
+ */
+@Composable
+fun Transport(content: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr, content = content)

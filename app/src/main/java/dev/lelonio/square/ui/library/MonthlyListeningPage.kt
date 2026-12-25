@@ -1,6 +1,6 @@
 package dev.lelonio.square.ui.library
 
-import dev.lelonio.square.ui.tv.tvTurns
+import dev.lelonio.square.ui.theme.turnsWithPage
 import dev.lelonio.square.ui.tv.tvFocus
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -106,7 +106,7 @@ fun MonthlyListeningPage(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             LiquidButton(onClick = onBack, backdrop = backdrop) {
-                Icon(PhosphorIcons.Regular.ArrowLeft, contentDescription = stringResource(R.string.back), modifier = Modifier.tvTurns())
+                Icon(PhosphorIcons.Regular.ArrowLeft, contentDescription = stringResource(R.string.back), modifier = Modifier.turnsWithPage())
             }
             Text(
                 stringResource(R.string.recap_title),
@@ -198,7 +198,7 @@ private fun Step(
             icon,
             contentDescription = label,
             tint = if (enabled) Ink else InkDim.copy(alpha = 0.35f),
-            modifier = Modifier.tvTurns().size(18.dp),
+            modifier = Modifier.turnsWithPage().size(18.dp),
         )
     }
 }

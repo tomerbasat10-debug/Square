@@ -1,6 +1,6 @@
 package dev.lelonio.square.ui.onboarding
 
-import dev.lelonio.square.ui.tv.tvTurns
+import dev.lelonio.square.ui.theme.turnsWithPage
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
@@ -392,7 +392,7 @@ internal fun RoundButton(icon: ImageVector, contentDescription: String, onClick:
         modifier = Modifier.size(44.dp),
     ) {
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = contentDescription, tint = Ink, modifier = Modifier.tvTurns().size(20.dp))
+            Icon(icon, contentDescription = contentDescription, tint = Ink, modifier = Modifier.turnsWithPage().size(20.dp))
         }
     }
 }

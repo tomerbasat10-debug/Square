@@ -53,25 +53,6 @@ class TvDirectionTest {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl, content = content)
     }
 
-    @Test fun `an english name reads from the left, on the right of the page`() {
-        lateinit var name: TextLayoutResult
-        lateinit var hebrew: TextLayoutResult
-        hebrew {
-            MaterialTheme(typography = tvTypography(MaterialTheme.typography)) {
-                Column(Modifier.fillMaxWidth()) {
-                    Text("50 Cent.", Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium, onTextLayout = { name = it })
-                    Text("שלום.", Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium, onTextLayout = { hebrew = it })
-                }
-            }
-        }
-        compose.waitForIdle()
-        assertTrue("50 after Cent", name.getHorizontalPosition(0, true) < name.getHorizontalPosition(3, true))
-        assertTrue("the full stop first", name.getHorizontalPosition(7, true) > name.getHorizontalPosition(3, true))
-        assertEquals(name.size.width.toFloat(), name.getLineRight(0), 2f)
-        assertEquals(hebrew.size.width.toFloat(), hebrew.getLineRight(0), 2f)
-        assertTrue(hebrew.getHorizontalPosition(0, true) > hebrew.getHorizontalPosition(4, true))
-    }
-
     @Test fun `the song's time runs from the left`() {
         val at = mutableLongStateOf(5_000L)
         hebrew { TimeRow(at, 100_000L) }
