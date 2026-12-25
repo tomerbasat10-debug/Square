@@ -34,6 +34,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -60,7 +61,7 @@ class TvLines {
         internal set
 
     /** Whether the ring goes round line [index], when [sung] is the one being sung. */
-    fun rings(index: Int, sung: Int): Boolean = reached && index == (at ?: sung)
+    fun rings(index: Int, sung: Int): Boolean = reached && !TvAmbient.shown && index == (at ?: sung)
 }
 
 /**
@@ -121,6 +122,8 @@ fun BoxScope.TvLinesStop(
             }
             .focusable(),
     )
+    // Held and left, the words go on with the song.
+    LaunchedEffect(TvAmbient.shown) { if (TvAmbient.shown) lines.at = null }
     // Asked for only while a line is held, and so before the player: see tvDial.
     if (lines.at != null) androidx.activity.compose.BackHandler { lines.at = null }
 }
@@ -142,7 +145,7 @@ fun Modifier.tvLineRing(on: Boolean): Modifier {
 fun BoxScope.TvLinesHint(lines: TvLines, synced: Boolean) {
     if (!Tv.active) return
     AnimatedVisibility(
-        visible = lines.reached,
+        visible = lines.reached && !TvAmbient.shown,
         enter = fadeIn(),
         exit = fadeOut(),
         modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp),

@@ -1317,6 +1317,12 @@ fun SquareApp(
         }
     }
 
+    // Music playing and nobody at the remote: a television goes to the player.
+    dev.lelonio.square.ui.tv.TvAmbientFrom(
+        waiting = playback.hasItem && playback.isPlaying && expand.targetValue == 0f &&
+            !dev.lelonio.square.ui.tv.TvFocus.covered,
+    ) { scope.launch { expand.openPlayer() } }
+
     // Opened from outside — a tap on the media notification.
     //
     // Held as a pending request rather than acted on immediately: the media

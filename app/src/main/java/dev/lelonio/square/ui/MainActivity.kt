@@ -85,6 +85,7 @@ class MainActivity : ComponentActivity() {
         if (!dev.lelonio.square.ui.tv.Tv.active) return super.dispatchKeyEvent(event)
         val now = android.os.SystemClock.uptimeMillis()
         dev.lelonio.square.ui.perf.LastTouch.at = now
+        if (dev.lelonio.square.ui.tv.TvAmbient.onKey(event)) return true
         if (event.action == android.view.KeyEvent.ACTION_DOWN) {
             dev.lelonio.square.ui.tv.TvFocus.pressedAt = now
             dev.lelonio.square.ui.tv.TvFocus.pressedOk =

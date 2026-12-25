@@ -3,9 +3,12 @@ package dev.lelonio.square.ui.player
 import androidx.compose.foundation.layout.BoxScope
 import dev.lelonio.square.ui.tv.Tv
 import dev.lelonio.square.ui.tv.tvToWords
+import dev.lelonio.square.ui.tv.tvWander
 import dev.lelonio.square.ui.components.GlassChoiceMenu
 import dev.lelonio.square.ui.components.copyFrame
+import dev.lelonio.square.ui.tv.tvDrift
 import dev.lelonio.square.ui.tv.tvFocus
+import dev.lelonio.square.ui.tv.tvLeaves
 import dev.lelonio.square.ui.tv.tvOnKey
 import dev.lelonio.square.ui.tv.tvSkips
 import androidx.compose.ui.input.key.Key
@@ -69,7 +72,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import dev.lelonio.square.ui.components.mixRing
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.DisposableEffect
@@ -775,6 +780,18 @@ fun PlayerScreen(
         label = "panelDim",
     )
 
+    // Left alone while it plays, a television's player goes quiet; see TvAmbient.
+    val resting = dev.lelonio.square.ui.tv.rememberTvAmbient(
+        ready = sideways && state.wantsPlay && !videoOn && !djSpeaking &&
+            // Nothing open over the player, which is the first of them.
+            dev.lelonio.square.ui.tv.TvFocus.traps.size <= 1,
+    )
+    LaunchedEffect(dev.lelonio.square.ui.tv.TvAmbient.shown) {
+        // Its words, whatever was open; and all of it back at once after.
+        if (dev.lelonio.square.ui.tv.TvAmbient.shown) panel = PlayerPanel.LYRICS
+        else lastTouch = android.os.SystemClock.uptimeMillis()
+    }
+
     // The video's own light, sampled by the stage below and spread over the
     // whole screen from here — the way an ambient television lights the wall
     // behind it rather than just its own frame. Null whenever no video is
@@ -827,7 +844,7 @@ fun PlayerScreen(
             // record's extended artwork — and beside the sleeve it read as two
             // different covers at once.
             if (sideways && dev.lelonio.square.ui.tv.Tv.active) {
-                RoomOfSleeve(state.artworkUrl)
+                RoomOfSleeve(state.artworkUrl, Modifier.tvDrift(resting))
             } else if (sideways) {
                 dev.lelonio.square.ui.components.Artwork(
                     url = state.artworkUrl,
@@ -1681,6 +1698,7 @@ fun PlayerScreen(
                                     expandSignal = karaokeExpand,
                                     acapellaExpandSignal = acapellaExpand,
                                     alone = lyricsAlone,
+                                    resting = resting,
                                 )
 
                                 // Effects and the queue share the lyrics' space
@@ -2149,13 +2167,37 @@ fun PlayerScreen(
                         Spacer(Modifier.height(if (sideways) 12.dp else 20.dp))
                     }
                     if (sideways) {
-                        Row(Modifier.fillMaxSize()) {
+                        // With no words to read, the sleeve takes the middle.
+                        val wordless = animateFloatAsState(
+                            targetValue = if (lyrics == null && !lyricsLoading) 1f else 0f,
+                            animationSpec = tween(900),
+                            label = "wordless",
+                        )
+                        var across by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+                        val towards = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
+                        Row(
+                            Modifier
+                                .fillMaxSize()
+                                .onSizeChanged { across = it.width }
+                                .tvWander(resting),
+                        ) {
                             Column(
                                 Modifier
                                     .weight(0.85f)
-                                    .fillMaxHeight(),
+                                    .fillMaxHeight()
+                                    .graphicsLayer {
+                                        val a = resting.value
+                                        if (a <= 0f) return@graphicsLayer
+                                        // In from the edge, which many televisions cut off; the
+                                        // words make the room for it.
+                                        val beside = 32.dp.toPx()
+                                        val middle = (across - size.width) / 2f
+                                        translationX = towards * a * (beside + (middle - beside) * wordless.value)
+                                        scaleX = 1f + 0.06f * a * wordless.value
+                                        scaleY = scaleX
+                                    },
                             ) {
-                                topBar(Modifier)
+                                topBar(Modifier.tvLeaves(resting))
                                 SongCard(
                                     state = state,
                                     positionMs = positionMs,
@@ -2171,6 +2213,7 @@ fun PlayerScreen(
                                         onOpenUri(uri, name)
                                     },
                                     onOpenAlbum = onOpenAlbum,
+                                    resting = resting,
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxWidth(),
@@ -2180,12 +2223,20 @@ fun PlayerScreen(
                             Column(
                                 Modifier
                                     .weight(1.4f)
-                                    .fillMaxHeight(),
+                                    .fillMaxHeight()
+                                    .then(
+                                        if (!Tv.active) Modifier else Modifier.graphicsLayer {
+                                            // From the far edge, away from the sleeve.
+                                            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(if (towards > 0f) 1f else 0f, 0.5f)
+                                            scaleX = 1f - 0.06f * resting.value
+                                            scaleY = scaleX
+                                        },
+                                    ),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
                                 stageBlock()
                                 Spacer(Modifier.height(8.dp))
-                                tabsBlock()
+                                if (Tv.active) Box(Modifier.tvLeaves(resting)) { tabsBlock() } else tabsBlock()
                                 Spacer(Modifier.height(12.dp))
                             }
                         }
@@ -2351,7 +2402,7 @@ private fun VideoStage(
  * 28 frames a second; with this alone, at about 40, glass or no glass.
  */
 @Composable
-private fun RoomOfSleeve(url: String?) {
+private fun RoomOfSleeve(url: String?, modifier: Modifier = Modifier) {
     val context = androidx.compose.ui.platform.LocalContext.current
     AsyncImage(
         model = remember(url) {
@@ -2367,7 +2418,7 @@ private fun RoomOfSleeve(url: String?) {
         contentScale = ContentScale.Crop,
         // Dimmed as it is drawn, not by another sheet over it.
         colorFilter = SleeveDim,
-        modifier = Modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize(),
     )
 }
 
@@ -3316,6 +3367,8 @@ private fun LyricsStage(
      * depth effect for a lyric glanced at between the controls.
      */
     alone: Boolean = false,
+    /** How far a television's player has gone quiet; see TvAmbient. */
+    resting: State<Float> = Awake,
     /** For the picture a held line is sent as; see LyricCard. */
     artworkUrl: String? = null,
 ) {
@@ -3471,7 +3524,7 @@ private fun LyricsStage(
             Modifier.align(Alignment.BottomStart).padding(start = out, bottom = up)
         } else {
             Modifier.align(Alignment.BottomEnd).padding(end = out, bottom = up)
-        }
+        }.tvLeaves(resting)
 
     val gear = remember { FocusRequester() }
     dev.lelonio.square.ui.tv.TvReturn(gear, there = !optionsOpen)
@@ -3512,6 +3565,7 @@ private fun LyricsStage(
                 stringResource(R.string.no_lyrics),
                 style = MaterialTheme.typography.bodyMedium,
                 color = GlassInkDim,
+                modifier = Modifier.tvLeaves(resting),
             )
 
             // Singing along, the classic page: the animated one draws every
@@ -3758,6 +3812,8 @@ private fun SongCard(
     onOpenArtist: (uri: String, name: String) -> Unit,
     onOpenAlbum: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    /** How far a television's player has gone quiet; see TvAmbient. */
+    resting: State<Float> = Awake,
 ) {
     Column(
         modifier.tvToWords().padding(vertical = 12.dp),
@@ -3768,6 +3824,13 @@ private fun SongCard(
             Modifier
                 .weight(1f, fill = false)
                 .aspectRatio(1f)
+                .then(
+                    if (!Tv.active) Modifier else Modifier.graphicsLayer {
+                        val grown = 1f + 0.06f * resting.value
+                        scaleX = grown
+                        scaleY = grown
+                    },
+                )
                 .softShadow(RoundedCornerShape(18.dp), elevation = 20.dp)
                 .clip(RoundedCornerShape(18.dp))
                 // The buttons on it are what the remote is after.
@@ -3786,6 +3849,7 @@ private fun SongCard(
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .fillMaxHeight(0.42f)
+                    .tvLeaves(resting)
                     .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.6f)))),
             )
             // Sized to the sleeve: on a phone on its side it is narrow, and
@@ -3794,6 +3858,7 @@ private fun SongCard(
                 Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
+                    .tvLeaves(resting)
                     .padding(start = 6.dp, end = 6.dp, bottom = 12.dp),
             ) {
             val k = (maxWidth / CARD_CONTROLS_WIDTH).coerceAtMost(1f)
@@ -3837,7 +3902,7 @@ private fun SongCard(
             }
             }
         }
-        Column(Modifier.widthIn(max = 420.dp).padding(top = 12.dp)) {
+        Column(Modifier.tvLeaves(resting).widthIn(max = 420.dp).padding(top = 12.dp)) {
             GlassProgressBar(
                 positionMs = positionMs,
                 durationMs = state.durationMs,
@@ -3856,6 +3921,7 @@ private fun SongCard(
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
             modifier = Modifier
+                .tvRises(resting)
                 .padding(top = 6.dp)
                 .then(
                     if (Tv.active && onOpenAlbum != null) {
@@ -3871,8 +3937,11 @@ private fun SongCard(
         val artists = state.artists.ifEmpty {
             listOf(dev.lelonio.square.data.CatalogArtist(name = state.artist, uri = state.artistUri))
         }
-        if (Tv.active && artists.any { it.uri != null }) ArtistNames(artists, onOpen = onOpenArtist) else Text(
+        if (Tv.active && artists.any { it.uri != null }) {
+            Box(Modifier.tvRises(resting)) { ArtistNames(artists, onOpen = onOpenArtist) }
+        } else Text(
             state.artist,
+            modifier = Modifier.tvRises(resting),
             style = MaterialTheme.typography.bodyMedium,
             color = GlassInkDim,
             maxLines = 1,
@@ -3881,6 +3950,17 @@ private fun SongCard(
         )
     }
 }
+
+/** Up towards the sleeve as the progress between them goes, and a little larger; see TvAmbient. */
+private fun Modifier.tvRises(resting: State<Float>): Modifier =
+    if (!Tv.active) this else graphicsLayer {
+        translationY = -30.dp.toPx() * resting.value
+        scaleX = 1f + 0.15f * resting.value
+        scaleY = scaleX
+    }
+
+/** A player in use, which every one that is not a television's always is. */
+private val Awake: State<Float> = androidx.compose.runtime.mutableFloatStateOf(0f)
 
 /** How wide the sleeve's five controls are at full size, with room between them. */
 private val CARD_CONTROLS_WIDTH = 272.dp
