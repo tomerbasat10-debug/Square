@@ -29,6 +29,7 @@ object SessionKeeper {
 
     private var scope: CoroutineScope? = null
     private var tries: Job? = null
+    @Volatile private var gone = false
 
     /** Whether the engine is wanted at all: Spotify the source, and signed in. */
     private var wanted: () -> Boolean = { false }
@@ -70,6 +71,7 @@ object SessionKeeper {
      * library stayed greyed out on a phone with working Wi-Fi.
      */
     fun networkUp(returned: Boolean) {
+        gone = false
         if (!wanted()) {
             OfflineMode.setNoSession(false)
             return
@@ -79,8 +81,22 @@ object SessionKeeper {
 
     /** The network went; no point trying until it is back. */
     fun networkGone() {
+        gone = true
         tries?.cancel()
         tries = null
+    }
+
+    /**
+     * Another service chosen to listen on. As in [networkUp]: with no Spotify
+     * session wanted, one that would not come is nothing to be offline about.
+     * The network never having gone, nothing else said so, and YouTube Music's
+     * songs were pressed and did nothing.
+     */
+    fun sourceChanged() {
+        if (wanted()) return
+        tries?.cancel()
+        tries = null
+        if (!gone) OfflineMode.setNoSession(false)
     }
 
     /**
@@ -109,7 +125,11 @@ object SessionKeeper {
                     delay(START_WAIT_MS)
                 } else {
                     android.util.Log.i(TAG, "reconnecting ($why, try ${attempt + 1})")
-                    withContext(Dispatchers.IO) { runCatching { NativeBridge.reconnect() } }
+                    withContext(Dispatchers.IO) {
+                        runCatching { NativeBridge.reconnect() }
+                        // Not wanted any more by the time it answered.
+                        sourceChanged()
+                    }
                 }
                 if (live()) {
                     android.util.Log.i(TAG, "session back")

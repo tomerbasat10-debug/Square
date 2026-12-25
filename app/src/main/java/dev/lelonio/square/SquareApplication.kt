@@ -12,6 +12,7 @@ import dev.lelonio.square.data.ContextCacheStore
 import dev.lelonio.square.data.LanguageStore
 import dev.lelonio.square.data.PlaylistOrderStore
 import dev.lelonio.square.data.PreferencesStore
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import dev.lelonio.square.data.RecentStore
 import dev.lelonio.square.playback.EffectPresetStore
@@ -210,6 +211,10 @@ class SquareApplication : Application(), ImageLoaderFactory {
             preferences.backend.value == dev.lelonio.square.backend.BackendId.SPOTIFY && spotifySignedIn
         }
         dev.lelonio.square.playback.NetworkWatch(this, offlineScope).start()
+        offlineScope.launch {
+            // Changes alone: what it is as the app starts has nothing to undo.
+            preferences.backend.drop(1).collect { dev.lelonio.square.playback.SessionKeeper.sourceChanged() }
+        }
         offlineScope.launch {
             dev.lelonio.square.playback.OfflineMode.active.collect { offline ->
                 runCatching { dev.lelonio.square.nativecore.NativeBridge.setOfflineOnly(offline) }
