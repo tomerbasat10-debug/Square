@@ -1,9 +1,11 @@
 package dev.lelonio.square.ui.library
 
+import dev.lelonio.square.ui.tv.tvFocus
 import dev.lelonio.square.ui.components.arrives
 import dev.lelonio.square.ui.components.room
 import dev.lelonio.square.ui.pageFade
 import dev.lelonio.square.ui.components.glassMenuTrigger
+import dev.lelonio.square.ui.tv.tvRow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.annotation.StringRes
@@ -1007,6 +1009,7 @@ private fun ListRow(
         Modifier
             .arrives("row")
             .fillMaxWidth()
+            .tvFocus(RoundedCornerShape(16.dp), scale = 1f)
             .clip(RoundedCornerShape(16.dp))
             .background(Ink.copy(alpha = 0.08f * lift))
             .pageArea(area, corner = 16.dp, whole = true)
@@ -1201,7 +1204,7 @@ private fun ArtistShelf(
             modifier = Modifier.arrives("caption").padding(start = 4.dp, bottom = 10.dp),
         )
         val uniqueArtists = remember(artists) { artists.distinctBy { it.uri } }
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        LazyRow(modifier = Modifier.tvRow(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             items(uniqueArtists, key = { "artist_${it.uri}" }) { artist ->
                 Column(
                     Modifier

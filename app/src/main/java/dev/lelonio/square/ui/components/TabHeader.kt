@@ -1,5 +1,6 @@
 package dev.lelonio.square.ui.components
 
+import dev.lelonio.square.ui.tv.tvFocus
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -104,6 +105,7 @@ fun TabHeader(
                         size = 46.dp,
                         modifier = Modifier
                             .size(46.dp)
+                            .tvFocus(androidx.compose.foundation.shape.CircleShape, scale = 1f)
                             .clip(androidx.compose.foundation.shape.CircleShape)
                             .pressable(account.onOpenSettings, pressedScale = 0.90f),
                         decodeSize = 46.dp,

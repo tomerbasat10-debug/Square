@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.launch
+import dev.lelonio.square.ui.tv.tvTrap
 
 /**
  * The now-playing bar and the player, as one surface.
@@ -162,11 +163,15 @@ fun NowPlayingSheet(
             warmed = true
         }
         val keep = dev.lelonio.square.ui.perf.DeviceTier.midRange &&
-            dev.lelonio.square.ui.perf.FrameRate.keepPlayer && warmed
+            dev.lelonio.square.ui.perf.FrameRate.keepPlayer && warmed &&
+            // Kept off the screen, its buttons could still be reached by the
+            // remote's arrows.
+            !dev.lelonio.square.ui.tv.Tv.active
         if (expandedVisible || keep) {
             Box(
                 Modifier
                     .fillMaxSize()
+                    .tvTrap(expandedVisible, dev.lelonio.square.ui.tv.TvFocus.play)
                     // Kept made while shut, it is also kept out of reach: put
                     // far off the screen, where no touch can find it. Read
                     // while placing, so it costs a placing and no more.

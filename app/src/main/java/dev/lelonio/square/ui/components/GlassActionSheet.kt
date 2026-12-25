@@ -23,6 +23,8 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
@@ -77,6 +79,10 @@ import androidx.compose.ui.unit.sp
 import dev.lelonio.square.R
 import dev.lelonio.square.ui.glass.LocalGlassEffectConfig
 import dev.lelonio.square.ui.glass.liquidGlass
+import dev.lelonio.square.ui.tv.Tv
+import dev.lelonio.square.ui.tv.tvFocus
+import dev.lelonio.square.ui.tv.tvSkips
+import dev.lelonio.square.ui.tv.tvTrap
 
 /** Upstream's GlassActionSheetStyle. */
 enum class GlassActionSheetStyle { Default, Destructive, Cancel }
@@ -161,15 +167,24 @@ fun GlassActionSheet(
             Modifier
                 .fillMaxSize()
                 .background(GlassBarrierColor)
-                .clickable(interactionSource = null, indication = null, onClick = onDismiss),
+                .tvSkips().clickable(interactionSource = null, indication = null, onClick = onDismiss),
         )
     }
 
     AnimatedVisibility(
         visibleState = open,
-        enter = slideInVertically(tween(POPUP_MS, easing = LinearToEaseOut)) { it },
-        exit = slideOutVertically(tween(POPUP_MS, easing = EaseInToLinear)) { it },
-        modifier = Modifier.align(Alignment.BottomCenter),
+        // In the middle of a television, which has no thumb at its foot.
+        enter = if (Tv.active) {
+            fadeIn(tween(POPUP_MS / 2)) + scaleIn(tween(POPUP_MS, easing = LinearToEaseOut), initialScale = 0.92f)
+        } else {
+            slideInVertically(tween(POPUP_MS, easing = LinearToEaseOut)) { it }
+        },
+        exit = if (Tv.active) {
+            fadeOut(tween(POPUP_MS / 2)) + scaleOut(tween(POPUP_MS / 2), targetScale = 0.96f)
+        } else {
+            slideOutVertically(tween(POPUP_MS, easing = EaseInToLinear)) { it }
+        },
+        modifier = Modifier.align(if (Tv.active) Alignment.Center else Alignment.BottomCenter),
     ) {
         androidx.activity.compose.BackHandler(enabled = visible, onBack = onDismiss)
         CompositionLocalProvider(LocalActionSheetInk provides ink) {
@@ -177,11 +192,12 @@ fun GlassActionSheet(
                 Modifier
                     .padding(bottom = bottomInset)
                     .padding(8.dp)
+                    .then(if (Tv.active) Modifier.width(400.dp) else Modifier)
                     .verticalScroll(rememberScrollState())
                     // Swallows the taps that would close the sheet.
-                    .clickable(interactionSource = null, indication = null) {},
+                    .tvTrap(visible).tvSkips().clickable(interactionSource = null, indication = null) {},
             ) {
-                val shape = RoundedCornerShape(14.dp)
+                val shape = RoundedCornerShape(if (Tv.active) 24.dp else 14.dp)
                 Column(
                     Modifier
                         .fillMaxWidth()
@@ -300,6 +316,15 @@ private fun ActionSheetButton(
             Modifier
                 .fillMaxWidth()
                 .background(ink.label.copy(alpha = highlight))
+                // The remote's way in: the touch below is read by hand, and a
+                // key never reaches it.
+                .then(
+                    if (Tv.active) {
+                        Modifier.tvFocus(RoundedCornerShape(12.dp), scale = 1f).clickable(null, null, onClick = onClick)
+                    } else {
+                        Modifier
+                    },
+                )
                 .pointerInput(onClick) {
                     awaitEachGesture {
                         awaitFirstDown()
@@ -313,7 +338,7 @@ private fun ActionSheetButton(
                     role = Role.Button
                     onClick { onClick(); true }
                 }
-                .padding(16.dp),
+                .padding(horizontal = 16.dp, vertical = if (Tv.active) 12.dp else 16.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {

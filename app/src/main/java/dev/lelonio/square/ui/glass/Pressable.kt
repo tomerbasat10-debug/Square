@@ -17,6 +17,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.graphicsLayer
+import dev.lelonio.square.ui.tv.TvRingShape
+import dev.lelonio.square.ui.tv.tvFocus
 
 /**
  * A tap that the element answers itself, instead of a ripple over it.
@@ -88,6 +90,7 @@ fun Modifier.pressable(
     val tint = ((1f - scale.value) / travel).coerceIn(0f, 1f) * 0.10f
 
     return this
+        .tvFocus(shape ?: TvRingShape, onMenu = onLongClick)
         .graphicsLayer {
             scaleX = scale.value
             scaleY = scale.value

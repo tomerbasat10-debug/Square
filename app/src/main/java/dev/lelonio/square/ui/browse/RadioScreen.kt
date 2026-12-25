@@ -1,7 +1,9 @@
 package dev.lelonio.square.ui.browse
 
+import dev.lelonio.square.ui.tv.tvFocus
 import dev.lelonio.square.ui.components.arrives
 import dev.lelonio.square.ui.PageCard
+import dev.lelonio.square.ui.tv.tvRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -163,7 +165,7 @@ fun RadioScreen(
                 val uniqueMixes = shelf.items
                     .filter { it.uri.isNotBlank() }
                     .distinctBy { it.uri }
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                LazyRow(modifier = Modifier.tvRow(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     rowItems(uniqueMixes, key = { it.uri }) { mix ->
                         MixTile(mix) { onOpenMix(mix) }
                     }
@@ -249,6 +251,7 @@ private fun StationTile(seed: CatalogTrack, onClick: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .aspectRatio(1f)
+            .tvFocus(shape, scale = 1f)
             .clip(shape)
             .pressable(onClick, shape = shape, pressedScale = 0.97f),
     ) {

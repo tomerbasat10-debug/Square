@@ -72,6 +72,10 @@ import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.Check
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
+import dev.lelonio.square.ui.tv.Tv
+import dev.lelonio.square.ui.tv.tvFocus
+import dev.lelonio.square.ui.tv.tvSkips
+import dev.lelonio.square.ui.tv.tvTrap
 
 /**
  * A context menu, in a window of its own so nothing can be drawn over it.
@@ -221,7 +225,7 @@ fun BoxScope.GlassIconMenu(
         Box(
             Modifier
                 .fillMaxSize()
-                .clickable(interactionSource = null, indication = null, onClick = onDismiss),
+                .tvSkips().clickable(interactionSource = null, indication = null, onClick = onDismiss),
         )
     }
 
@@ -387,7 +391,7 @@ fun BoxScope.GlassChoiceMenu(
         Box(
             Modifier
                 .fillMaxSize()
-                .clickable(interactionSource = null, indication = null, onClick = onDismiss),
+                .tvSkips().clickable(interactionSource = null, indication = null, onClick = onDismiss),
         )
     }
 
@@ -487,6 +491,7 @@ fun BoxScope.GlassChoiceMenu(
             LocalChoiceRowMorph provides { frame().rows },
             LocalMenuTouch provides touch,
         ) {
+            if (Tv.active) androidx.activity.compose.BackHandler(enabled = visible, onBack = onDismiss)
             Column(
                 Modifier
                     .layout { measurable, _ ->
@@ -534,6 +539,7 @@ fun BoxScope.GlassChoiceMenu(
                             }
                         }
                     }
+                    .tvTrap(visible)
                     .then(with(touch) { Modifier.menuPane(highlight) })
                     // Upstream's _kBodyVerticalPadding, above and below the rows.
                     .padding(vertical = 12.dp),
@@ -574,7 +580,7 @@ private fun BoxScope.CompatibleGlassChoiceMenu(
         exit = fadeOut(tween(120)),
         modifier = Modifier.fillMaxSize(),
     ) {
-        Box(Modifier.fillMaxSize().clickable(interactionSource = null, indication = null, onClick = onDismiss))
+        Box(Modifier.fillMaxSize().tvSkips().clickable(interactionSource = null, indication = null, onClick = onDismiss))
     }
     AnimatedVisibility(
         visible = visible,
@@ -617,8 +623,9 @@ private fun BoxScope.CompatibleGlassChoiceMenu(
                 LocalMenuOpen provides visible,
                 LocalMenuTouch provides touch,
             ) {
+                if (Tv.active) androidx.activity.compose.BackHandler(enabled = visible, onBack = onDismiss)
                 Column(
-                    Modifier.then(with(touch) { Modifier.menuPane(highlight) }).padding(vertical = 4.dp),
+                    Modifier.tvTrap(visible).then(with(touch) { Modifier.menuPane(highlight) }).padding(vertical = 4.dp),
                     content = content,
                 )
             }
@@ -1024,7 +1031,7 @@ fun GlassChoiceItem(
             .choiceRowMorph(morph)
             .fillMaxWidth()
             .menuRow(enabled = true, choose = onClick)
-            .clickable(interactionSource = null, indication = null, onClick = onClick)
+            .tvFocus(RoundedCornerShape(12.dp), scale = 1f).clickable(interactionSource = null, indication = null, onClick = onClick)
             .padding(start = 16.dp, end = 12.dp, top = 9.dp, bottom = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

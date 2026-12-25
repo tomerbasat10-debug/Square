@@ -1,5 +1,6 @@
 package dev.lelonio.square.ui.components
 
+import dev.lelonio.square.ui.tv.tvFocus
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -174,6 +175,7 @@ private fun DialogAction(
 ) {
     Box(
         modifier
+            .tvFocus(ContinuousCapsule, scale = 1f)
             .clip(ContinuousCapsule)
             .background(container)
             .pressable(onClick, pressedScale = 0.96f)

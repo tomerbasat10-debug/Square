@@ -71,6 +71,7 @@
     <string name="switch_to_audio">Switch to audio</string>
     <string name="library_all">Everything</string>
     <string name="search">Search</string>
+    <string name="voice_search">Search by voice</string>
     <string name="now_playing">Now playing</string>
     <string name="unofficial_client">Unofficial client for Premium accounts</string>
     <string name="log_in_with_spotify">Log in with Spotify</string>
@@ -379,6 +380,7 @@
     <string name="storage_extras">Covers, lyrics and Canvases</string>
     <string name="storage_caches">App caches</string>
     <string name="page_downloads_summary">What is on the phone, and what is fetched</string>
+    <string name="page_downloads_summary_tv">What is kept here, and what is fetched</string>
     <string name="keep_playing_on_close">Keep playing when the app is closed</string>
     <string name="keep_playing_on_close_note">Swiping Square out of the recents leaves the music playing. The notification still stops it.</string>
     <string name="pause_for_other_apps">Pause when another app plays</string>
@@ -741,6 +743,7 @@
     <string name="equalizer">Equalizer</string>
     <string name="page_equalizer_summary">A curve for each pair of headphones</string>
     <string name="eq_speaker">Phone speaker</string>
+    <string name="eq_speaker_tv">TV speakers</string>
     <string name="eq_wired">Wired headphones</string>
     <string name="eq_bluetooth">Bluetooth</string>
     <string name="eq_usb">USB audio</string>
@@ -754,6 +757,7 @@
     <string name="eq_save_preset">Save as preset</string>
     <string name="eq_reset">Reset to flat</string>
     <string name="eq_hint">Touch and drag the bands</string>
+    <string name="eq_hint_tv">OK takes hold of a band, up and down move it, OK lets go</string>
     <string name="eq_note">Each output keeps its own curve. When you connect other headphones, Square switches to theirs. Boosts lower the overall level by the same amount, so nothing clips.</string>
     <string name="eq_flat">Flat</string>
     <string name="eq_bass_boost">Bass boost</string>

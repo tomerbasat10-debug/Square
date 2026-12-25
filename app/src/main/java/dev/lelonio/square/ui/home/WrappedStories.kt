@@ -1,5 +1,6 @@
 package dev.lelonio.square.ui.home
 
+import dev.lelonio.square.ui.tv.tvFocus
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -222,6 +223,7 @@ fun WrappedStories(
                         tint = Color.White,
                         modifier = Modifier
                             .size(36.dp)
+                            .tvFocus(CircleShape, scale = 1f)
                             .clip(CircleShape)
                             .pressable(onDismiss)
                             .padding(8.dp),
@@ -449,6 +451,7 @@ private fun SongPill(song: SpotifyWrapped.Song, onPlay: () -> Unit) {
             Modifier
                 .padding(horizontal = 16.dp, vertical = 12.dp)
                 .fillMaxWidth()
+                .tvFocus(RoundedCornerShape(50), scale = 1f)
                 .clip(RoundedCornerShape(50))
                 .background(Color.White.copy(alpha = 0.12f))
                 .pressable(onPlay)

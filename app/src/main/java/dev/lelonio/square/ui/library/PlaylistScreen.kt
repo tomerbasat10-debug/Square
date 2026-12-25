@@ -1,5 +1,12 @@
 package dev.lelonio.square.ui.library
 
+import dev.lelonio.square.ui.tv.tvRow
+import dev.lelonio.square.ui.tv.tvDownTo
+import androidx.compose.ui.focus.focusRequester
+import dev.lelonio.square.ui.tv.tvBleed
+import dev.lelonio.square.ui.tv.tvFirst
+import dev.lelonio.square.ui.tv.tvFocus
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -671,6 +678,15 @@ fun PlaylistScreen(
         }
     }
     val collapseFraction = { (collapsed / collapseRange).coerceIn(0f, 1f) }
+    // The remote come back up to the header; see where it is drawn.
+    var tvOpening by remember { mutableIntStateOf(0) }
+    val tvSongs = remember { androidx.compose.ui.focus.FocusRequester() }
+    val tvList = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(tvOpening) {
+        if (tvOpening == 0) return@LaunchedEffect
+        launch { listState.animateScrollToItem(0) }
+        androidx.compose.animation.core.animate(collapsed, 0f) { value, _ -> collapsed = value }
+    }
     // For the way back out of the page; see PageMorph.
     dev.lelonio.square.ui.LocalPageTarget.current?.folded = collapseFraction
 
@@ -960,14 +976,18 @@ fun PlaylistScreen(
     // A moving portrait takes the header the moving covers have, three by
     // four, whatever the still's own shape: a square one ended halfway down
     // the header on its own dark foot, a black line across the page.
+    // Shorter on a television, so that its foot has faded by where the name
+    // stands: the cover is cut there as wide as the screen, and the name lay on
+    // whatever was in the middle of it.
+    val coverRoom = if (dev.lelonio.square.ui.tv.Tv.active) heroHeight - 104.dp else heroHeight
     val shownAspect = when {
         state.motionUrl != null -> 3f / 4f
         state.heroUrl != null -> state.heroAspect
         else -> 1f
     }
     val artHeight = shownAspect
-        ?.let { (screenWidth / it).coerceIn(200.dp, heroHeight) }
-        ?: heroHeight
+        ?.let { (screenWidth / it).coerceIn(200.dp, coverRoom) }
+        ?: coverRoom
     artTall[0] = with(density) { artHeight.roundToPx() }
 
     /** Where the picture's own bottom edge falls, as a fraction of the screen. */
@@ -1024,6 +1044,7 @@ fun PlaylistScreen(
         // controls over it.
         Box(
             Modifier
+                .tvBleed()
                 .fillMaxSize()
                 // One colour, held all the way down, and the picture ends on it.
                 //
@@ -1088,9 +1109,18 @@ fun PlaylistScreen(
             Modifier
                 .zIndex(1f)
                 .graphicsLayer { translationY = stretch + drop() }
-                .scrollable(
-                    state = headerDrag,
-                    orientation = Orientation.Vertical,
+                .then(
+                    if (dev.lelonio.square.ui.tv.Tv.active) {
+                        // Nothing drags it, and what the remote lands on must
+                        // not scroll it shut: it opens the header instead.
+                        Modifier
+                            .onFocusChanged {
+                                if (it.hasFocus && collapsed > 0f) tvOpening++
+                            }
+                            .tvDownTo(tvSongs, tvList)
+                    } else {
+                        Modifier.scrollable(state = headerDrag, orientation = Orientation.Vertical)
+                    },
                 ),
         ) {
         if (isArtist) {
@@ -1230,6 +1260,7 @@ fun PlaylistScreen(
             // Frozen during scroll so the layer is not re-recorded every frame,
             // taking frame time down from 47ms to 1.9ms.
             modifier = Modifier
+                .focusRequester(tvList)
                 // Placed from the header's foot less the bar, and padded by the
                 // bar: at rest the first row is under the header, and closed
                 // the list reaches the top of the screen.
@@ -1525,7 +1556,10 @@ fun PlaylistScreen(
                             .clip(RoundedCornerShape(14.dp))
                             .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f * lift)),
                     ) {
-                    SwipeToQueue(onQueue = { onEnqueue(track) }) {
+                    SwipeToQueue(
+                        onQueue = { onEnqueue(track) },
+                        modifier = if (index == 0) Modifier.focusRequester(tvSongs) else Modifier,
+                    ) {
                         if (track.isEpisode) {
                             val current = track.uri == nowPlayingUri
                             EpisodeRow(
@@ -2429,6 +2463,8 @@ private fun DetailHeader(
                 if (mixOn) MixPlayButton(onPlay = onPlay, backdrop = backdrop, ink = ink, under = pageColor) else
                 Row(
                     Modifier
+                        .tvFirst()
+                        .tvFocus(ContinuousCapsule)
                         .softShadow(ContinuousCapsule, elevation = 20.dp, spot = 0.32f)
                         .clip(ContinuousCapsule)
                         .background(playFill)
@@ -2932,6 +2968,8 @@ private fun ArtistHeader(
                 Box(
                     Modifier
                         .size(66.dp)
+                        .tvFirst()
+                        .tvFocus(CircleShape)
                         .softShadow(CircleShape, elevation = 20.dp, spot = 0.32f)
                         .clip(CircleShape)
                         .background(Color.White)
@@ -3370,6 +3408,7 @@ private fun AlbumStrip(
     Column(Modifier.padding(top = 18.dp)) {
         ShelfTitle(title, onMore)
         androidx.compose.foundation.lazy.LazyRow(
+            modifier = Modifier.tvRow(),
             contentPadding = PaddingValues(horizontal = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -3438,6 +3477,7 @@ private fun ShelfTitle(title: String, onMore: (() -> Unit)?) {
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier
+                    .tvFocus(shape, scale = 1f)
                     .clip(shape)
                     .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f))
                     .pressable(onMore, shape = shape)
@@ -3483,6 +3523,7 @@ private fun VideoStrip(
     Column(Modifier.padding(top = 18.dp)) {
         ShelfTitle(shelf.title, onMore)
         androidx.compose.foundation.lazy.LazyRow(
+            modifier = Modifier.tvRow(),
             contentPadding = PaddingValues(horizontal = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -3561,6 +3602,7 @@ private fun SectionHeader(
                 .then(
                     if (expandable) {
                         Modifier
+                            .tvFocus(RoundedCornerShape(8.dp), scale = 1f)
                             .clip(RoundedCornerShape(8.dp))
                             .pressable(onToggle, pressedScale = 0.97f)
                     } else {
@@ -3751,7 +3793,10 @@ private const val STAGED_ROWS = 10
  * shorter than its contents squeezes them — which is what a fixed-height header
  * does when it is too small, since the column inside it keeps its own size.
  */
-private val HERO_HEIGHT = 512.dp
+private val HERO_HEIGHT: Dp
+    // A television is no taller than a phone on its side: at a phone's height
+    // the header left no room for a single song under it.
+    get() = if (dev.lelonio.square.ui.tv.Tv.active) 380.dp else 512.dp
 
 /** As tall as a drawn name gets before it starts crowding the controls. */
 private val LOGO_HEIGHT = 96.dp
@@ -4176,6 +4221,7 @@ private fun TrackRow(
         Box(
             Modifier
                 .size(32.dp)
+                .tvFocus(CircleShape)
                 .clickable(
                     interactionSource = null,
                     indication = androidx.compose.material3.ripple(bounded = false, radius = 20.dp),
@@ -4392,6 +4438,7 @@ private fun MixPlayButton(onPlay: () -> Unit, backdrop: Backdrop, ink: Color, un
     LiquidButton(
         onClick = onPlay,
         backdrop = backdrop,
+        modifier = Modifier.tvFirst(),
         // Inside the glass, as CircleAction's.
         surfaceColor = Color.White.copy(alpha = 0.17f),
         contentHeight = 50.dp,

@@ -1,8 +1,12 @@
 package dev.lelonio.square.ui.home
 
+import dev.lelonio.square.ui.tv.tvFocus
 import dev.lelonio.square.ui.components.arrives
 import dev.lelonio.square.ui.components.room
 import dev.lelonio.square.ui.components.Piece
+import dev.lelonio.square.ui.tv.tvRow
+import dev.lelonio.square.ui.tv.tvBleed
+import dev.lelonio.square.ui.tv.tvHides
 import androidx.compose.runtime.CompositionLocalProvider
 import dev.lelonio.square.ui.pageFade
 import dev.lelonio.square.ui.LocalPageArea
@@ -452,6 +456,7 @@ fun HomeScreen(
                 ) {
                 LazyColumn(
                     Modifier
+                        .tvBleed()
                         .fillMaxSize()
                         // Fades the first rows out under the header instead of
                         // cutting them off square. DstIn needs a layer of its
@@ -474,9 +479,9 @@ fun HomeScreen(
                     state = listState,
                     // The header already covers the status bar, so only the
                     // bottom inset is left for the list.
-                    contentPadding = PaddingValues(
+                    contentPadding = dev.lelonio.square.ui.tv.tvSides(PaddingValues(
                         bottom = contentPadding.calculateBottomPadding(),
-                    ),
+                    )),
                 ) {
                 // Why the page is shorter than usual, before the page.
                 //
@@ -679,9 +684,9 @@ fun HomeScreen(
                     item(contentType = "library") { Heading(stringResource(R.string.play_again)) }
                     item(contentType = "library") {
                         LazyRow(
-                            contentPadding = PaddingValues(horizontal = 20.dp),
+                            contentPadding = dev.lelonio.square.ui.tv.tvSides(PaddingValues(horizontal = 20.dp)),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            modifier = Modifier.padding(top = 14.dp),
+                            modifier = Modifier.tvRow().tvBleed().padding(top = 14.dp),
                         ) {
                             itemsIndexed(recent, key = { _, track -> track.uri }) { index, track ->
                                 TrackTile(track) { onPlayRecent(recent, index) }
@@ -812,7 +817,12 @@ private fun Header(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .arrives("overline")
+                        // Folded away it has no height, and the remote could still land on it.
+                        .tvHides { collapse() > 0.5f }
+                        .tvFocus(RoundedCornerShape(8.dp), scale = 1f)
                         .clickable(
+                            interactionSource = null,
+                            indication = if (dev.lelonio.square.ui.tv.Tv.active) null else androidx.compose.foundation.LocalIndication.current,
                             onClickLabel = stringResource(if (service == R.string.backend_spotify) R.string.backend_youtube else R.string.backend_spotify),
                             onClick = onSwitchSource,
                         )
@@ -911,6 +921,7 @@ private fun Header(
                                 val placeable = measurable.measure(Constraints.fixed(side, side))
                                 layout(side, side) { placeable.place(0, 0) }
                             }
+                            .tvFocus(CircleShape, scale = 1f)
                             .clip(CircleShape)
                             .pressable(onOpenSettings, pressedScale = 0.90f)
                             .softShadow(CircleShape, elevation = 10.dp),
@@ -934,9 +945,9 @@ private fun FilterRow(
     onSelect: (Feed) -> Unit,
 ) {
     LazyRow(
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+        contentPadding = dev.lelonio.square.ui.tv.tvSides(PaddingValues(horizontal = 20.dp, vertical = 10.dp)),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.padding(top = 18.dp, bottom = 6.dp).room(10.dp).then(dev.lelonio.square.ui.components.SideScrollNoBack),
+        modifier = Modifier.tvRow().tvBleed().padding(top = 18.dp, bottom = 6.dp).room(10.dp).then(dev.lelonio.square.ui.components.SideScrollNoBack),
     ) {
         items(chips, key = { it.name }) { entry ->
             if (entry == Feed.WRAPPED) {
@@ -1099,6 +1110,7 @@ private fun FeedCard(item: SearchItem, onClick: () -> Unit) {
                 .padding(horizontal = 20.dp, vertical = 8.dp)
                 .fillMaxWidth()
                 .softShadow(shape, elevation = 26.dp, spot = 0.55f)
+                .tvFocus(shape, scale = 1f)
                 .clip(shape)
                 .then(card)
                 .pressable(onClick, pressedScale = 0.98f),
@@ -1382,9 +1394,9 @@ private const val SKELETON_TILES = 3
 @Composable
 private fun TrackRow(tracks: List<CatalogTrack>, onPlay: (Int) -> Unit) {
     LazyRow(
-        contentPadding = PaddingValues(horizontal = 20.dp),
+        contentPadding = dev.lelonio.square.ui.tv.tvSides(PaddingValues(horizontal = 20.dp)),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.padding(top = 14.dp),
+        modifier = Modifier.tvRow().tvBleed().padding(top = 14.dp),
     ) {
         itemsIndexed(tracks, key = { _, track -> track.uri }) { index, track ->
             TrackTile(track) { onPlay(index) }
@@ -1437,9 +1449,9 @@ private fun <T> Carousel(
     item: @Composable (T) -> Unit,
 ) {
     LazyRow(
-        contentPadding = PaddingValues(horizontal = 20.dp),
+        contentPadding = dev.lelonio.square.ui.tv.tvSides(PaddingValues(horizontal = 20.dp)),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.padding(top = 14.dp),
+        modifier = Modifier.tvRow().tvBleed().padding(top = 14.dp),
     ) {
         // Spotify can send the same playlist twice in a shelf, and a lazy row
         // throws on a repeated key: the app crashed at every start.
@@ -1483,10 +1495,10 @@ private fun QuickPicks(tracks: List<CatalogTrack>, onPlay: (Int) -> Unit) {
     // between them (#180).
     val width = (LocalConfiguration.current.screenWidthDp.dp - 44.dp).coerceAtMost(400.dp)
     LazyRow(
-        contentPadding = PaddingValues(horizontal = 20.dp),
+        contentPadding = dev.lelonio.square.ui.tv.tvSides(PaddingValues(horizontal = 20.dp)),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         flingBehavior = rememberSnapFlingBehavior(rememberLazyListState()),
-        modifier = Modifier.padding(top = 14.dp),
+        modifier = Modifier.tvRow().tvBleed().padding(top = 14.dp),
     ) {
         itemsIndexed(columns, key = { _, column -> column.first().uri }) { columnIndex, column ->
             Column(
@@ -1509,6 +1521,7 @@ private fun QuickPickRow(track: CatalogTrack, onClick: () -> Unit) {
         Modifier
             .arrives("row")
             .fillMaxWidth()
+            .tvFocus(RoundedCornerShape(14.dp), scale = 1f)
             .clip(RoundedCornerShape(14.dp))
             .pressable(onClick)
             .padding(vertical = 6.dp, horizontal = 4.dp),
@@ -1546,9 +1559,9 @@ private fun ChipRow(
     onPick: (dev.lelonio.square.backend.HomeChip?) -> Unit,
 ) {
     LazyRow(
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+        contentPadding = dev.lelonio.square.ui.tv.tvSides(PaddingValues(horizontal = 20.dp, vertical = 10.dp)),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.padding(top = 16.dp).room(10.dp).then(dev.lelonio.square.ui.components.SideScrollNoBack),
+        modifier = Modifier.tvRow().tvBleed().padding(top = 16.dp).room(10.dp).then(dev.lelonio.square.ui.components.SideScrollNoBack),
     ) {
         items(chips, key = { it.title }) { chip ->
             val isSelected = chip.title == selected
@@ -1668,6 +1681,7 @@ private fun YouTubeHome(
             // header rather than ending against it. See the note there for why
             // the mask needs a layer of its own.
             modifier = Modifier
+                .tvBleed()
                 .fillMaxSize()
                 .pageFade { FADE_FRACTION }
                 .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
@@ -1684,9 +1698,9 @@ private fun YouTubeHome(
             state = listState,
             // The header owns the top of the page; what is left is the room the
             // player bar needs at the bottom.
-            contentPadding = PaddingValues(
+            contentPadding = dev.lelonio.square.ui.tv.tvSides(PaddingValues(
                 bottom = contentPadding.calculateBottomPadding(),
-            ),
+            )),
         ) {
         // First, above the page it would change: signed out, this is the
         // country's home rather than the listener's.
@@ -1737,9 +1751,9 @@ private fun YouTubeHome(
             if (row.items.isNotEmpty()) {
                 item(key = "items-$index-${row.title}") {
                     LazyRow(
-                        contentPadding = PaddingValues(horizontal = 20.dp),
+                        contentPadding = dev.lelonio.square.ui.tv.tvSides(PaddingValues(horizontal = 20.dp)),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.padding(top = 14.dp),
+                        modifier = Modifier.tvRow().tvBleed().padding(top = 14.dp),
                     ) {
                         items(row.items.distinctBy { it.uri }, key = { it.uri }) { entry ->
                             PlaylistTile(entry) { onOpenPlaylist(entry) }
@@ -1774,9 +1788,9 @@ private fun YouTubeHome(
             item(key = "recent-head") { Heading(stringResource(R.string.play_again)) }
             item(key = "recent") {
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = 20.dp),
+                    contentPadding = dev.lelonio.square.ui.tv.tvSides(PaddingValues(horizontal = 20.dp)),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.padding(top = 14.dp),
+                    modifier = Modifier.tvRow().tvBleed().padding(top = 14.dp),
                 ) {
                     itemsIndexed(recent, key = { _, track -> track.uri }) { index, track ->
                         TrackTile(track) { onPlayRecent(recent, index) }
@@ -1821,10 +1835,11 @@ fun SourceRowsPage(
     }
 
     LazyColumn(
-        contentPadding = PaddingValues(
+        modifier = Modifier.tvBleed(),
+        contentPadding = dev.lelonio.square.ui.tv.tvSides(PaddingValues(
             top = contentPadding.calculateTopPadding() + 8.dp,
             bottom = contentPadding.calculateBottomPadding() + 24.dp,
-        ),
+        )),
     ) {
         item(key = "title") {
             Text(
@@ -1849,9 +1864,9 @@ fun SourceRowsPage(
             if (row.items.isNotEmpty()) {
                 item(key = "items-$index-${row.title}") {
                     LazyRow(
-                        contentPadding = PaddingValues(horizontal = 20.dp),
+                        contentPadding = dev.lelonio.square.ui.tv.tvSides(PaddingValues(horizontal = 20.dp)),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.padding(top = 14.dp),
+                        modifier = Modifier.tvRow().tvBleed().padding(top = 14.dp),
                     ) {
                         items(row.items.distinctBy { it.uri }, key = { it.uri }) { entry ->
                             PlaylistTile(entry) { onOpen(entry) }
@@ -2021,7 +2036,8 @@ private fun HoldAtTopUntilTouched(listState: androidx.compose.foundation.lazy.La
         androidx.compose.runtime.snapshotFlow {
             listState.firstVisibleItemIndex != 0 || listState.firstVisibleItemScrollOffset != 0
         }.collect { moved ->
-            if (moved && !touched) listState.scrollToItem(0)
+            // The remote moves the list with no finger on it.
+            if (moved && !touched && dev.lelonio.square.ui.tv.TvFocus.pressedAt == 0L) listState.scrollToItem(0)
         }
     }
 }

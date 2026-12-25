@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import dev.lelonio.square.ui.glass.shapes.ContinuousCapsule
+import dev.lelonio.square.ui.tv.tvFocus
 
 internal val LocalLiquidBottomTabScale =
     staticCompositionLocalOf { { 1f } }
@@ -38,6 +39,7 @@ fun RowScope.LiquidBottomTab(
     val scale = LocalLiquidBottomTabScale.current
     Column(
         modifier
+            .tvFocus(ContinuousCapsule(), scale = 1f)
             .clip(ContinuousCapsule())
             .clickable(
                 interactionSource = null,

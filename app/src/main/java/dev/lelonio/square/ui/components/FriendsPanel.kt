@@ -1,5 +1,6 @@
 package dev.lelonio.square.ui.components
 
+import dev.lelonio.square.ui.tv.tvFocus
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -50,6 +51,8 @@ import dev.lelonio.square.ui.glass.pressable
 import dev.lelonio.square.ui.glass.LocalGlassEffectConfig
 import dev.lelonio.square.ui.glass.liquidGlass
 import dev.lelonio.square.ui.theme.softShadow
+import dev.lelonio.square.ui.tv.tvSkips
+import dev.lelonio.square.ui.tv.tvTrap
 
 /**
  * Who the account follows, and what they were last heard playing.
@@ -91,7 +94,7 @@ fun BoxScope.FriendsPanel(
                 // The sheets' barrier: the page stays in view, dimmed, and
                 // the glass over it is what refracts it.
                 .background(GlassBarrierColor)
-                .clickable(interactionSource = null, indication = null, onClick = onDismiss),
+                .tvSkips().clickable(interactionSource = null, indication = null, onClick = onDismiss),
         )
     }
 
@@ -118,7 +121,7 @@ fun BoxScope.FriendsPanel(
                 )
                 .clip(shape)
                 .background(Color.Black.copy(alpha = 0.65f))
-                .clickable(interactionSource = null, indication = null) {},
+                .tvTrap(visible).tvSkips().clickable(interactionSource = null, indication = null) {},
         ) {
             Column(Modifier.padding(vertical = 22.dp)) {
                 Text(
@@ -211,6 +214,7 @@ private fun AddFriendField(
                 style = MaterialTheme.typography.labelLarge,
                 color = if (working) Color.White.copy(alpha = 0.4f) else Color.White,
                 modifier = Modifier
+                    .tvFocus(RoundedCornerShape(14.dp), scale = 1f)
                     .clip(RoundedCornerShape(14.dp))
                     .pressable(onClick = { if (!working) onAdd(typed) })
                     .padding(horizontal = 12.dp, vertical = 10.dp),

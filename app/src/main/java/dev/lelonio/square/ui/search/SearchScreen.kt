@@ -1,8 +1,10 @@
 package dev.lelonio.square.ui.search
 
+import dev.lelonio.square.ui.tv.tvFocus
 import dev.lelonio.square.ui.components.arrives
 import dev.lelonio.square.ui.components.room
 import dev.lelonio.square.ui.PageCard
+import dev.lelonio.square.ui.tv.tvRow
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -159,6 +161,17 @@ fun SearchScreen(
                 title = stringResource(R.string.search),
                 modifier = Modifier.padding(bottom = 8.dp),
             )
+        }
+
+        // The remote has no bar to type in.
+        if (dev.lelonio.square.ui.tv.Tv.active) {
+            item(key = "tv-field", contentType = "field") {
+                dev.lelonio.square.ui.tv.TvSearchField(
+                    query = query,
+                    onQuery = onQuery,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                )
+            }
         }
 
         // The last results stay while the next are fetched, rather than the page
@@ -469,7 +482,7 @@ private fun KindRow(
     LazyRow(
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.padding(top = 16.dp, bottom = 4.dp).room(10.dp).then(dev.lelonio.square.ui.components.SideScrollNoBack),
+        modifier = Modifier.tvRow().padding(top = 16.dp, bottom = 4.dp).room(10.dp).then(dev.lelonio.square.ui.components.SideScrollNoBack),
     ) {
         items(
             Kind.entries.filter { (it != Kind.VIDEOS || hasVideos) && (it != Kind.PODCASTS || hasPodcasts) },
@@ -627,6 +640,7 @@ private fun ResultRow(
                     contentDescription = stringResource(R.string.more),
                     tint = InkDim,
                     modifier = Modifier
+                        .tvFocus(RoundedCornerShape(50), scale = 1f)
                         .clip(RoundedCornerShape(50))
                         .pressable(onMenu, pressedScale = 0.88f)
                         .padding(10.dp)

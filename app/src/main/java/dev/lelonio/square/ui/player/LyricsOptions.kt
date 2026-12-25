@@ -1,5 +1,6 @@
 package dev.lelonio.square.ui.player
 
+import dev.lelonio.square.ui.tv.tvFocus
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -148,6 +149,7 @@ fun LyricsOptionsPanel(
                 contentDescription = stringResource(R.string.close),
                 tint = GlassInk,
                 modifier = Modifier
+                    .tvFocus(RoundedCornerShape(50), scale = 1f)
                     .clip(RoundedCornerShape(50))
                     .pressable(onDismiss, shape = RoundedCornerShape(50))
                     .padding(10.dp)
@@ -251,6 +253,7 @@ fun LyricsOptionsPanel(
                         color = if (chosen) Color.Black else GlassInk,
                         modifier = Modifier
                             .weight(1f)
+                            .tvFocus(RoundedCornerShape(50), scale = 1f)
                             .clip(RoundedCornerShape(50))
                             .background(if (chosen) GlassInk else GlassInk.copy(alpha = 0.12f))
                             .pressable({ onStyle(option) }, shape = RoundedCornerShape(50))
@@ -287,6 +290,7 @@ fun LyricsOptionsPanel(
                             color = if (chosen) Color.Black else GlassInk,
                             modifier = Modifier
                                 .weight(1f)
+                                .tvFocus(RoundedCornerShape(50), scale = 1f)
                                 .clip(RoundedCornerShape(50))
                                 .background(if (chosen) GlassInk else GlassInk.copy(alpha = 0.12f))
                                 .pressable({ onSyncMode(mode) }, shape = RoundedCornerShape(50))
@@ -343,6 +347,7 @@ fun LyricsOptionsPanel(
                         style = MaterialTheme.typography.labelMedium,
                         color = GlassInk,
                         modifier = Modifier
+                            .tvFocus(RoundedCornerShape(50), scale = 1f)
                             .clip(RoundedCornerShape(50))
                             .background(GlassInk.copy(alpha = 0.14f))
                             .pressable({ onVisualSettings(LyricVisualSettings.DEFAULT) }, shape = RoundedCornerShape(50))
@@ -371,6 +376,7 @@ fun LyricsOptionsPanel(
                             fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                             color = if (active) Color.Black else GlassInk,
                             modifier = Modifier
+                                .tvFocus(RoundedCornerShape(50), scale = 1f)
                                 .clip(RoundedCornerShape(50))
                                 .background(if (active) GlassInk else GlassInk.copy(alpha = 0.12f))
                                 .pressable({ onVisualSettings(preset) }, shape = RoundedCornerShape(50))

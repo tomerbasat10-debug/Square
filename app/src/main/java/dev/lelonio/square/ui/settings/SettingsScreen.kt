@@ -2,8 +2,12 @@
 
 package dev.lelonio.square.ui.settings
 
+import dev.lelonio.square.ui.tv.Tv
+import dev.lelonio.square.ui.tv.tvFocus
+import dev.lelonio.square.ui.tv.tvFirst
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalView
@@ -221,6 +225,11 @@ fun SettingsScreen(
         windowMotion.run(opening)
         if (!opening && open == null) window = null
     }
+    // The remote goes back to the tile the page opened from.
+    var cameFrom by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
+    LaunchedEffect(open) { open?.let { cameFrom = it } }
+    val cameFromTile = remember { androidx.compose.ui.focus.FocusRequester() }
+    dev.lelonio.square.ui.tv.TvReturn(cameFromTile, there = open == null && cameFrom != null)
     val whole by remember {
         androidx.compose.runtime.derivedStateOf { window != null && open != null && windowMotion.whole }
     }
@@ -390,6 +399,8 @@ fun SettingsScreen(
                 avatarUrl = ready?.avatarUrl?.takeUnless { signedOutOfYouTube },
                 tiles = tiles,
                 opened = window,
+                cameFrom = cameFrom,
+                cameFromTile = cameFromTile,
                 behind = { if (window == null) 0f else windowMotion.across },
             ) { goTo(it) }
         }
@@ -1282,6 +1293,9 @@ private fun SettingsIndex(
     tiles: TileSpots,
     /** The page whose window is on the screen: its tile is drawn by the window. */
     opened: SettingsPage?,
+    /** The page the listener was last on, whose tile answers to [cameFromTile]. */
+    cameFrom: SettingsPage?,
+    cameFromTile: androidx.compose.ui.focus.FocusRequester,
     /** How far the index is behind that window, 0 to 1. */
     behind: () -> Float,
     onOpen: (SettingsPage) -> Unit,
@@ -1315,6 +1329,9 @@ private fun SettingsIndex(
         Row(
             Modifier
                 .fillMaxWidth()
+                .tvFirst()
+                .then(if (cameFrom == SettingsPage.Account) Modifier.focusRequester(cameFromTile) else Modifier)
+                .tvFocus(RoundedCornerShape(24.dp), scale = 1.02f)
                 .clip(RoundedCornerShape(24.dp))
                 .clickable(interactionSource = accountPress, indication = null) { onOpen(SettingsPage.Account) }
                 .padding(16.dp),
@@ -1373,7 +1390,8 @@ private fun SettingsIndex(
                     PageTile(
                         page,
                         Modifier.weight(1f).recedes(page != opened, behind)
-                            .tileSpot(tiles, page.name) { openedNow.value == page },
+                            .tileSpot(tiles, page.name) { openedNow.value == page }
+                            .then(if (cameFrom == page) Modifier.focusRequester(cameFromTile) else Modifier),
                     ) { onOpen(page) }
                 }
                 // The support tile fills the gap a row of one would leave, and
@@ -1499,7 +1517,9 @@ private fun PageTile(page: SettingsPage, modifier: Modifier = Modifier, onClick:
     Tile(
         icon = page.icon,
         title = stringResource(page.title),
-        summary = stringResource(page.summary),
+        summary = stringResource(
+            if (Tv.active && page == SettingsPage.Downloads) R.string.page_downloads_summary_tv else page.summary,
+        ),
         modifier = modifier,
         onClick = onClick,
     )
@@ -1532,6 +1552,7 @@ private fun Tile(
         modifier
             .arrives("row")
             .heightIn(min = 132.dp)
+            .tvFocus(RoundedCornerShape(24.dp))
             .clip(RoundedCornerShape(24.dp))
             // A ground under the film, or what is behind shows through the tile as it grows.
             .background(dev.lelonio.square.ui.theme.pageGround())
@@ -1569,6 +1590,8 @@ private fun Tile(
  */
 @Composable
 private fun PressHighlight(source: MutableInteractionSource, modifier: Modifier) {
+    // On a television the row has its own ring; see tvFocus.
+    if (dev.lelonio.square.ui.tv.Tv.active) return
     Box(
         modifier
             .clip(RoundedCornerShape(24.dp))
@@ -2710,9 +2733,10 @@ private fun LazyListScope.groupHeading(group: Group, open: Boolean, onToggle: ()
                 .animateItem(fadeInSpec = tween(GROUP_MOTION_MS), fadeOutSpec = tween(150))
                 .fillMaxWidth()
                 .padding(start = GROUP_MARGIN, end = GROUP_MARGIN, top = 6.dp, bottom = gap)
+                .tvFocus(RoundedCornerShape(GROUP_CORNER))
                 .clip(RoundedCornerShape(GROUP_CORNER, GROUP_CORNER, lower, lower))
                 .background(groupPanel())
-                .clickable(onClick = onToggle)
+                .clickable(null, indication = if (Tv.active) null else androidx.compose.foundation.LocalIndication.current, onClick = onToggle)
                 .padding(start = 18.dp, end = 20.dp, top = 16.dp, bottom = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),

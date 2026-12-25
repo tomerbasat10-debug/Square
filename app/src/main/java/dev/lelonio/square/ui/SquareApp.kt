@@ -4,6 +4,7 @@ import dev.lelonio.square.ui.components.TravelEasing
 import dev.lelonio.square.ui.components.LocalTabShared
 import dev.lelonio.square.ui.components.TabMotion
 import dev.lelonio.square.ui.components.TabPage
+import dev.lelonio.square.ui.tv.tvTrap
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
@@ -206,6 +207,7 @@ import com.adamglin.phosphoricons.bold.SquaresFour
 import com.adamglin.phosphoricons.bold.Broadcast
 import com.adamglin.phosphoricons.bold.MagnifyingGlass
 import com.adamglin.phosphoricons.fill.SquaresFour
+import com.adamglin.phosphoricons.fill.GearSix
 import com.adamglin.phosphoricons.fill.Broadcast
 import com.adamglin.phosphoricons.regular.SquaresFour
 import com.adamglin.phosphoricons.regular.Broadcast
@@ -439,6 +441,17 @@ private const val SEARCH_CIRCLE = "search-circle"
 
 /** How tall the open bar stands; measured off the reference. See barMargin. */
 private val BarHeight = 61.dp
+
+/** The same places down the side of a television; see TvSidebar. */
+private val TvPlaces = listOf(
+    dev.lelonio.square.ui.tv.TvPlace(Routes.HOME, R.string.home, PhosphorIcons.Fill.House),
+    dev.lelonio.square.ui.tv.TvPlace(Routes.NEW, R.string.tab_new, PhosphorIcons.Fill.SquaresFour),
+    dev.lelonio.square.ui.tv.TvPlace(Routes.RADIO, R.string.tab_radio, PhosphorIcons.Fill.Broadcast),
+    dev.lelonio.square.ui.tv.TvPlace(Routes.SEARCH, R.string.search, PhosphorIcons.Fill.MagnifyingGlass),
+    dev.lelonio.square.ui.tv.TvPlace(Routes.LIBRARY, R.string.library, PhosphorIcons.Fill.MusicNotes),
+)
+private val TvSettingsPlace =
+    dev.lelonio.square.ui.tv.TvPlace(Routes.SETTINGS, R.string.settings, PhosphorIcons.Fill.GearSix)
 
 /** The pages that are somewhere you are, rather than somewhere you went. */
 private val TAB_ROUTES =
@@ -1858,7 +1871,8 @@ fun SquareApp(
                 // Settings is not a place you listen from: it is a full page of
                 // its own, and the tab bar and the now-playing bar step out of
                 // the way for it instead of floating over a form.
-                val chromeHidden = route == Routes.SETTINGS
+                // On a television the sidebar stays, settings and all.
+                val chromeHidden = route == Routes.SETTINGS && !dev.lelonio.square.ui.tv.Tv.active
                 // How much of the bar and the pill over it is there: they sink out of
                 // the screen together and come back up the same way. With animated
                 // tab changes off, they fade.
@@ -1887,14 +1901,15 @@ fun SquareApp(
 
                 // Lists end above the bottom bar and the mini player rather than
                 // scrolling behind them.
-                val listPadding = PaddingValues(
+                val listPadding = if (dev.lelonio.square.ui.tv.Tv.active) PaddingValues(top = dev.lelonio.square.ui.tv.TvEdge, bottom = 40.dp) else PaddingValues(
                     top = statusBar,
                     bottom = barHeight + if (playback.hasItem) MiniPlayerHeight else 0.dp,
                 )
 
                 // Nothing floats over settings, so nothing has to be left free
                 // beneath it either.
-                val settingsPadding = PaddingValues(top = statusBar, bottom = navBar + 24.dp)
+                val settingsPadding =
+                    if (dev.lelonio.square.ui.tv.Tv.active) listPadding else PaddingValues(top = statusBar, bottom = navBar + 24.dp)
 
                 // The screens are recorded into the backdrop layer along with
                 // the artwork behind them, and the bars that float over them are
@@ -1999,6 +2014,10 @@ fun SquareApp(
 
                     Box(
                         Modifier
+                            .then(
+                                if (dev.lelonio.square.ui.tv.Tv.active) Modifier.padding(start = dev.lelonio.square.ui.tv.TvRailRoom, end = dev.lelonio.square.ui.tv.TvEdge)
+                                else Modifier,
+                            )
                             .nestedScroll(tabBarScroll)
                             .nestedScroll(scrollActivity)
                             // Touching the page puts the keyboard away.
@@ -2021,7 +2040,9 @@ fun SquareApp(
                     val tabPieces by remember {
                         (context.applicationContext as dev.lelonio.square.SquareApplication).preferences
                     }.tabPieces.collectAsStateWithLifecycle()
-                    TabMotion.pieces = tabPieces
+                    // The travelling pieces are a phone's: they cost a weak
+                    // television chip its frame rate, and their page is narrower.
+                    TabMotion.pieces = tabPieces && !dev.lelonio.square.ui.tv.Tv.active
                     @OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
                     androidx.compose.animation.SharedTransitionLayout {
                     androidx.compose.runtime.CompositionLocalProvider(LocalTabShared provides this) {
@@ -2623,6 +2644,7 @@ fun SquareApp(
                             // callbacks: those are not composables.
                             val source = page.sourceLabel()
                             SquareTheme(seed = detailAccent) {
+                                dev.lelonio.square.ui.tv.TvPage(page.uri to pageAt, inFront = page.uri == playlist.uri, hasFirst = true) {
                                 val suggested by viewModel.suggestions.collectAsStateWithLifecycle()
                                 // Asked for once the page knows it is the
                                 // account's own and every song is in.
@@ -2764,6 +2786,7 @@ fun SquareApp(
                                     },
                                 )
                             }
+                                }
                             } } }
                             } }
                         }
@@ -2805,7 +2828,36 @@ fun SquareApp(
                 // until the process dies.
                 // Faded out *and* taken out: a transparent bar still swallows
                 // the taps meant for the page underneath it.
-                if (chrome > 0.01f) Box(
+                if (dev.lelonio.square.ui.tv.Tv.active) {
+                    // The remote's way back to the places, from the first page:
+                    // one press to them, the next leaves the app.
+                    dev.lelonio.square.ui.tv.TvSidebar(
+                        places = TvPlaces,
+                        settings = TvSettingsPlace,
+                        current = if (route == Routes.SETTINGS) Routes.SETTINGS else activeTab,
+                        playback = playback,
+                        backdrop = pageBackdrop,
+                        config = if (glassConfig.navBarEnabled) {
+                            glassConfig
+                        } else {
+                            glassConfig.copy(style = dev.lelonio.square.ui.glass.GlassStyle.TRANSPARENT)
+                        },
+                        onPlace = { place ->
+                            if (place == route) {
+                                dev.lelonio.square.ui.tv.TvFocus.pageAsked++
+                            } else if (place == Routes.SETTINGS) {
+                                navController.openSettings()
+                            } else {
+                                if (route == Routes.SETTINGS) navController.closeSettings()
+                                viewModel.clearPageHistory()
+                                navController.switchTab(place)
+                            }
+                        },
+                        onPlayer = { scope.launch { expand.openPlayer() } },
+                        backOpens = route == Routes.HOME,
+                        modifier = Modifier.align(Alignment.CenterStart),
+                    )
+                } else if (chrome > 0.01f) Box(
                     Modifier
                         .align(Alignment.BottomCenter)
                         // Sideways, no wider than a phone held upright: a bar
@@ -4719,6 +4771,7 @@ fun SquareApp(
                     Box(
                         Modifier
                             .fillMaxSize()
+                            .tvTrap()
                             .background(androidx.compose.ui.graphics.Color(0xFF101012)),
                     ) {
                         dev.lelonio.square.backend.youtube.YouTubeLoginScreen(

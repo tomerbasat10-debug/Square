@@ -1,5 +1,6 @@
 package dev.lelonio.square.ui.library
 
+import dev.lelonio.square.ui.tv.tvFocus
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -186,6 +187,7 @@ private fun Step(
     Box(
         Modifier
             .size(40.dp)
+            .tvFocus(ContinuousRoundedRectangle(20.dp), scale = 1f)
             .clip(ContinuousRoundedRectangle(20.dp))
             .background(if (enabled) FILM else Color.Transparent)
             .pressable(onClick, pressedScale = 0.9f, enabled = enabled),

@@ -1,8 +1,11 @@
 package dev.lelonio.square.ui.browse
 
+import dev.lelonio.square.ui.tv.tvFocus
 import dev.lelonio.square.ui.components.arrives
 import dev.lelonio.square.ui.components.Piece
 import dev.lelonio.square.ui.PageCard
+import dev.lelonio.square.ui.tv.tvRow
+import dev.lelonio.square.ui.tv.tvBleed
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -124,10 +127,11 @@ fun NewScreen(
     }
 
     LazyColumn(
-        contentPadding = PaddingValues(
+        modifier = Modifier.tvBleed(),
+        contentPadding = dev.lelonio.square.ui.tv.tvSides(PaddingValues(
             top = contentPadding.calculateTopPadding(),
             bottom = contentPadding.calculateBottomPadding(),
-        ),
+        )),
     ) {
         // Where every main tab's heading is; see TabHeader.
         item(contentType = "title") {
@@ -279,7 +283,8 @@ private fun HeroPager(
         // peek is what says the row can be moved.
         val cardWidth = maxWidth - 68.dp
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 20.dp),
+            modifier = Modifier.tvRow().tvBleed(),
+            contentPadding = dev.lelonio.square.ui.tv.tvSides(PaddingValues(horizontal = 20.dp)),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             items(items, key = { it.uri }) { item ->
@@ -328,6 +333,7 @@ private fun HeroCard(item: SearchItem, width: Dp, fromFollowed: Boolean, onClick
                 // Wide rather than square, which is the shape an editorial card
                 // is drawn in and the shape that leaves room for the next one.
                 .aspectRatio(16f / 10f)
+                .tvFocus(shape, scale = 1f)
                 .clip(shape)
                 .pressable(onClick, shape = shape, pressedScale = 0.98f),
             corner = 0.dp,
@@ -352,7 +358,8 @@ private fun SongPages(
     BoxWithConstraints {
         val pageWidth = maxWidth - 56.dp
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 20.dp),
+            modifier = Modifier.tvRow().tvBleed(),
+            contentPadding = dev.lelonio.square.ui.tv.tvSides(PaddingValues(horizontal = 20.dp)),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             itemsIndexed(
@@ -389,7 +396,8 @@ private const val SONGS_PER_PAGE = 4
 @Composable
 private fun Shelf(items: List<SearchItem>, onOpen: (SearchItem) -> Unit) {
     LazyRow(
-        contentPadding = PaddingValues(horizontal = 20.dp),
+        modifier = Modifier.tvRow().tvBleed(),
+        contentPadding = dev.lelonio.square.ui.tv.tvSides(PaddingValues(horizontal = 20.dp)),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         items(items, key = { it.uri }) { item ->
@@ -479,6 +487,7 @@ private fun SongRow(track: CatalogTrack, onMenu: () -> Unit, onClick: () -> Unit
         Box(
             Modifier
                 .size(38.dp)
+                .tvFocus(CircleShape, scale = 1f)
                 .clip(CircleShape)
                 .pressable(onMenu, shape = CircleShape, pressedScale = 0.9f),
             contentAlignment = Alignment.Center,

@@ -1,5 +1,12 @@
 package dev.lelonio.square.ui.player
 
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.input.key.Key
+import dev.lelonio.square.ui.tv.tvTrap
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -118,10 +125,35 @@ fun FullScreenVideo(
         }
     }
 
+    val tv = dev.lelonio.square.ui.tv.Tv.active
+    if (tv) {
+        // Back puts the controls away, then the picture.
+        androidx.activity.compose.BackHandler(enabled = showControls || onSwitchToSong != null) {
+            if (showControls) showControls = false else onSwitchToSong?.invoke()
+        }
+        androidx.compose.runtime.LaunchedEffect(showControls) {
+            if (!showControls) return@LaunchedEffect
+            repeat(20) {
+                androidx.compose.runtime.withFrameNanos { }
+                if (runCatching { dev.lelonio.square.ui.tv.TvFocus.play.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
+            }
+        }
+    }
     Box(
         Modifier
             .fillMaxSize()
             .background(Color.Black)
+            // Any key of the remote brings the controls up, and does no more.
+            .then(
+                if (!tv) Modifier else Modifier.onPreviewKeyEvent { event ->
+                    if (showControls || event.key !in REMOTE_KEYS) return@onPreviewKeyEvent false
+                    if (event.type == KeyEventType.KeyUp) showControls = true
+                    true
+                },
+            )
+            .tvTrap()
+            // The picture itself has the remote only while nothing is over it.
+            .then(if (tv) Modifier.focusProperties { canFocus = !showControls } else Modifier)
             .clickable(interactionSource = null, indication = null) {
                 showControls = !showControls
             },
@@ -190,7 +222,8 @@ fun FullScreenVideo(
                         )
                     }
                 }
-                Box(
+                // A television does not stand upright.
+                if (!tv) Box(
                     Modifier
                         .size(40.dp)
                         .clip(androidx.compose.foundation.shape.CircleShape)
@@ -284,6 +317,10 @@ fun FullScreenVideo(
         }
     }
 }
+
+/** What moves about on a remote; the rest is the system's or the session's. */
+private val REMOTE_KEYS =
+    setOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight, Key.DirectionCenter, Key.Enter)
 
 /** How long the controls stay up before getting out of the picture. */
 private const val CONTROLS_LINGER_MS = 3_500L

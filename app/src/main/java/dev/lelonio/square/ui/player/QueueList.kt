@@ -1,5 +1,15 @@
 package dev.lelonio.square.ui.player
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.input.key.Key
+import dev.lelonio.square.ui.tv.Tv
+import dev.lelonio.square.ui.tv.tvFocus
+import dev.lelonio.square.ui.tv.tvOnKey
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
@@ -32,6 +42,8 @@ import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import dev.lelonio.square.ui.theme.LocalLightTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -130,6 +143,16 @@ internal fun QueueList(queue: List<QueueEntry>, actions: QueueActions) {
     // Closed mid-drag, the sheet would otherwise stay unable to close.
     DisposableEffect(Unit) { onDispose { dismissLock.value = false } }
 
+    // The remote's crosses, one a row: taking a track out hands it on to the next.
+    val crosses = remember { HashMap<String, FocusRequester>() }
+    val bar = remember { FocusRequester() }
+    val rows = remember { FocusRequester() }
+    if (Tv.active) {
+        BackHandler(enabled = selecting) { selected = emptySet() }
+        // The bar goes, and the remote on it goes back to the list.
+        dev.lelonio.square.ui.tv.TvReturn(rows, there = !selecting)
+    }
+
     val listState = rememberLazyListState(
         initialFirstVisibleItemIndex = if (history.isNotEmpty()) history.size + 1 else 0,
     )
@@ -152,7 +175,14 @@ internal fun QueueList(queue: List<QueueEntry>, actions: QueueActions) {
         ?: current?.contextLabel.orEmpty()
 
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.padding(vertical = 8.dp), state = listState) {
+        LazyColumn(
+            Modifier
+                .padding(vertical = 8.dp)
+                .then(if (Tv.active) Modifier.focusRequester(rows).focusRestorer().focusGroup() else Modifier)
+                // The bar floats over the end of the list, a whole queue away.
+                .tvOnKey(Key.DirectionRight) { selecting && runCatching { bar.requestFocus() }.getOrDefault(false) },
+            state = listState,
+        ) {
             if (history.isNotEmpty()) {
                 item(key = "history-heading") { Heading(stringResource(R.string.queue_history)) }
                 items(queue.indices.filter { queue[it].played }, key = { "played:" + keyOf(it) }) { at ->
@@ -225,7 +255,25 @@ internal fun QueueList(queue: List<QueueEntry>, actions: QueueActions) {
                                 },
                                 onToggle = { selected = if (key in selected) selected - key else selected + key },
                                 trailing = {
-                                    if (actions.editable && !selecting) {
+                                    if (Tv.active && actions.editable && !selecting) {
+                                        // Swiping a row away, for the remote.
+                                        Icon(
+                                            PhosphorIcons.Regular.X,
+                                            contentDescription = stringResource(R.string.queue_remove),
+                                            tint = GlassInkDim,
+                                            modifier = Modifier
+                                                .focusRequester(crosses.getOrPut(key) { FocusRequester() })
+                                                .tvFocus(CircleShape)
+                                                .clip(CircleShape)
+                                                .clickable(interactionSource = null, indication = null) {
+                                                    val next = upcoming.getOrNull(position + 1) ?: upcoming.getOrNull(position - 1)
+                                                    next?.let { runCatching { crosses[it.first]?.requestFocus() } }
+                                                    actions.onRemove(listOf(entry.index))
+                                                }
+                                                .padding(10.dp)
+                                                .size(20.dp),
+                                        )
+                                    } else if (actions.editable && !selecting) {
                                         Icon(
                                             PhosphorIcons.Regular.DotsSixVertical,
                                             contentDescription = stringResource(R.string.queue_reorder),
@@ -272,6 +320,7 @@ internal fun QueueList(queue: List<QueueEntry>, actions: QueueActions) {
                 (firstUpcomingIndex + at).takeIf { key in selected }
             }
             ActionBar(
+                modifier = Modifier.focusRequester(bar),
                 label = pluralStringResource(R.plurals.queue_selected, selected.size, selected.size),
                 actions = listOf(
                     stringResource(R.string.queue_play_next) to {
@@ -349,7 +398,10 @@ private fun TrackRow(
         modifier
             .fillMaxWidth()
             .background(if (selected) GlassInk.copy(alpha = 0.12f) else androidx.compose.ui.graphics.Color.Transparent)
+            .tvFocus(RoundedCornerShape(14.dp))
             .combinedClickable(
+                interactionSource = null,
+                indication = if (Tv.active) null else LocalIndication.current,
                 onClick = { if (selecting) onToggle() else actions.onPlay(entry.index) },
                 onLongClick = onLongPress,
             )
@@ -413,6 +465,11 @@ private fun TrackRow(
 /** Swiped towards the start, a row goes, over a red ground with a bin on it. */
 @Composable
 private fun SwipeAway(enabled: Boolean, onSwiped: () -> Unit, content: @Composable () -> Unit) {
+    // Nothing to swipe with on a television.
+    if (Tv.active) {
+        content()
+        return
+    }
     val state = rememberSwipeToDismissBoxState()
     SwipeToDismissBox(
         state = state,
@@ -453,7 +510,7 @@ private fun SwipeAway(enabled: Boolean, onSwiped: () -> Unit, content: @Composab
 }
 
 @Composable
-private fun ActionBar(label: String, actions: List<Pair<String, () -> Unit>>) {
+private fun ActionBar(label: String, actions: List<Pair<String, () -> Unit>>, modifier: Modifier = Modifier) {
     Row(
         Modifier
             .padding(horizontal = 14.dp, vertical = 10.dp)
@@ -464,7 +521,8 @@ private fun ActionBar(label: String, actions: List<Pair<String, () -> Unit>>) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        val ground = MaterialTheme.colorScheme.surface
+        // The page's own surface is a film, and its ink on this bar was not to be seen.
+        val ground = if (GlassInk.luminance() > 0.5f) androidx.compose.ui.graphics.Color.Black else androidx.compose.ui.graphics.Color.White
         Text(
             label,
             style = MaterialTheme.typography.bodyMedium,
@@ -474,17 +532,21 @@ private fun ActionBar(label: String, actions: List<Pair<String, () -> Unit>>) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        actions.forEach { (text, onClick) ->
+        // The bar is ink where the page is ground, and so is the remote's ring on it.
+        CompositionLocalProvider(LocalLightTheme provides (LocalLightTheme.current != Tv.active)) {
+        actions.forEachIndexed { index, (text, onClick) ->
             Text(
                 text,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = ground,
-                modifier = Modifier
+                modifier = (if (index == 0) modifier else Modifier)
+                    .tvFocus(RoundedCornerShape(50), scale = 1f)
                     .clip(RoundedCornerShape(50))
                     .pressable(onClick, pressedScale = 0.94f)
                     .padding(horizontal = 10.dp, vertical = 8.dp),
             )
+        }
         }
     }
 }

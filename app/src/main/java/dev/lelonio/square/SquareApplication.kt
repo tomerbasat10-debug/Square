@@ -34,6 +34,7 @@ class SquareApplication : Application(), ImageLoaderFactory {
         super.onCreate()
         // First, so a crash anywhere below is written down; see Report.
         dev.lelonio.square.diagnostics.Report.install(this)
+        dev.lelonio.square.ui.tv.Tv.detect(this)
         // Dev builds only: each composable's name in a system trace, while
         // one is being recorded (atrace -a dev.lelonio.square).
         if (BuildConfig.GLASS_FLAGS) traceCompositions()

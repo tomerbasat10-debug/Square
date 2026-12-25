@@ -32,6 +32,8 @@ import dev.lelonio.square.playback.PlaybackService
  */
 @UnstableApi
 private const val ACTION_LISTEN = "dev.lelonio.square.LISTEN_ONLY"
+/** One press of the remote's fast-forward or rewind. */
+private const val SKIP_MS = 10_000L
 private const val ACTION_TOGGLE = "dev.lelonio.square.PIP_TOGGLE"
 
 class MainActivity : ComponentActivity() {
@@ -73,12 +75,42 @@ class MainActivity : ComponentActivity() {
         return super.dispatchTouchEvent(event)
     }
 
+    /**
+     * The remote, on a television: what a touch is to the parts that wait for
+     * the listener to be still, and the two keys a session does not answer.
+     *
+     * Play, pause, next and previous reach the media session on their own.
+     */
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        if (!dev.lelonio.square.ui.tv.Tv.active) return super.dispatchKeyEvent(event)
+        val now = android.os.SystemClock.uptimeMillis()
+        dev.lelonio.square.ui.perf.LastTouch.at = now
+        if (event.action == android.view.KeyEvent.ACTION_DOWN) {
+            dev.lelonio.square.ui.tv.TvFocus.pressedAt = now
+            dev.lelonio.square.ui.tv.TvFocus.pressedSideways =
+                event.keyCode == android.view.KeyEvent.KEYCODE_DPAD_LEFT ||
+                event.keyCode == android.view.KeyEvent.KEYCODE_DPAD_RIGHT
+        }
+        val by = when (event.keyCode) {
+            android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> SKIP_MS
+            android.view.KeyEvent.KEYCODE_MEDIA_REWIND -> -SKIP_MS
+            else -> return super.dispatchKeyEvent(event)
+        }
+        val player = controller ?: return super.dispatchKeyEvent(event)
+        if (event.action == android.view.KeyEvent.ACTION_DOWN && player.currentMediaItem != null) {
+            val end = player.duration.takeIf { it > 0 } ?: Long.MAX_VALUE
+            player.seekTo((player.currentPosition + by).coerceIn(0L, end))
+        }
+        return true
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // So that a page can tell a finger drawing it back; see BackGesture.
         BackGesture.watch(this)
         // Lets heavy animations hold the screen at 60 Hz on mid-range phones.
         dev.lelonio.square.ui.perf.FrameRate.attach(this)
+        dev.lelonio.square.ui.tv.TvGlassWatch.start(this, (application as dev.lelonio.square.SquareApplication).glass)
         // Transparent bars; SquareTheme sets the icon colour, because it is the
         // only place that knows whether the app is currently light or dark.
         enableEdgeToEdge(
@@ -116,6 +148,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             dev.lelonio.square.ui.theme.ChosenTheme {
+                dev.lelonio.square.ui.tv.TvRoot {
                 SquareApp(
                     player = controller,
                     onPlay = ::play,
@@ -124,6 +157,7 @@ class MainActivity : ComponentActivity() {
                     openPlayer = openPlayer,
                     link = link,
                 )
+                }
             }
         }
     }

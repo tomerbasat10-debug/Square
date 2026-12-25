@@ -23,7 +23,17 @@ plugins {
  * Bungee built once instead of twice.
  */
 val allAbis = (findProperty("square.allAbis") as String?)?.toBoolean() == true
-val nativeAbis = if (allAbis) listOf("arm64-v8a", "armeabi-v7a") else listOf("arm64-v8a")
+
+/**
+ * One ABI by name, `-Psquare.abi=armeabi-v7a` or `x86_64`: the 32-bit
+ * television boxes, and the television emulator, which only comes as x86.
+ */
+val oneAbi = findProperty("square.abi") as String?
+val nativeAbis = when {
+    oneAbi != null -> listOf(oneAbi)
+    allAbis -> listOf("arm64-v8a", "armeabi-v7a")
+    else -> listOf("arm64-v8a")
+}
 
 /** NDK used for both AGP and the Cargo cross-build; keep the two in step. */
 val ndkVersionForCargo = "28.2.13676358"
@@ -229,7 +239,7 @@ android {
         // The universal APK would otherwise carry the x86 builds some
         // dependencies ship, without the Rust core: installable on an x86
         // device, and closing at once there.
-        jniLibs.excludes += listOf("lib/x86/**", "lib/x86_64/**")
+        jniLibs.excludes += listOf("x86", "x86_64").filterNot { it in nativeAbis }.map { "lib/$it/**" }
     }
 }
 

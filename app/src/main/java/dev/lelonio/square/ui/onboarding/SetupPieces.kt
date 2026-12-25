@@ -70,6 +70,8 @@ import dev.lelonio.square.ui.theme.Ink
 import dev.lelonio.square.ui.theme.InkDim
 import dev.lelonio.square.ui.theme.LocalInkOverride
 import dev.lelonio.square.ui.theme.LocalLightTheme
+import dev.lelonio.square.ui.tv.tvSkips
+import dev.lelonio.square.ui.tv.tvTrap
 
 /*
  * What the setup is drawn with: the first question, the guide and Soloist's
@@ -116,7 +118,8 @@ internal fun SetupScaffold(
             // Opaque: nothing behind the setup is meant to show or be reached
             // while it is up.
             .background(Ground)
-            .clickable(interactionSource = null, indication = null) {},
+            .tvTrap()
+            .tvSkips().clickable(interactionSource = null, indication = null) {},
     ) {
         SetupGround(Modifier.fillMaxSize().layerBackdrop(backdrop))
         CompositionLocalProvider(

@@ -96,6 +96,7 @@ import dev.lelonio.square.ui.glass.isGlassSupported
 import dev.lelonio.square.ui.theme.Ink
 import dev.lelonio.square.ui.theme.InkDim
 import kotlin.math.roundToInt
+import dev.lelonio.square.ui.tv.tvSlider
 
 /**
  * The glass, and what it costs.
@@ -1019,6 +1020,7 @@ internal fun PlainSlider(
         Box(
             Modifier
                 .matchParentSize()
+                .tvSlider({ value }, range, step = span / 40f, onChange = onChange)
                 .pointerInput(width, range) { detectTapGestures { pick(it.x) } }
                 .pointerInput(width, range) {
                     detectHorizontalDragGestures { change, _ -> pick(change.position.x) }
@@ -1031,6 +1033,8 @@ internal fun PlainSlider(
 @Composable
 internal fun PlainToggle(checked: Boolean, onChange: (Boolean) -> Unit) {
     val accent = settingsAccent()
+    // Its row does the same when pressed, and one stop for the remote is enough.
+    val toggle = if (dev.lelonio.square.ui.tv.Tv.active) Modifier else Modifier.clickable { onChange(!checked) }
     val knob by androidx.compose.animation.core.animateDpAsState(
         if (checked) 22.dp else 2.dp,
         label = "toggleKnob",
@@ -1040,7 +1044,7 @@ internal fun PlainToggle(checked: Boolean, onChange: (Boolean) -> Unit) {
             .size(width = 46.dp, height = 28.dp)
             .clip(ContinuousCapsule())
             .background(if (checked) accent else Ink.copy(alpha = 0.22f))
-            .clickable { onChange(!checked) },
+            .then(toggle),
     ) {
         Box(
             Modifier

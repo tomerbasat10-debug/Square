@@ -23,6 +23,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
@@ -46,6 +48,7 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -73,6 +76,8 @@ import dev.lelonio.square.ui.glass.LocalGlassEffectConfig
 import dev.lelonio.square.ui.glass.liquidGlass
 import dev.lelonio.square.ui.glass.shapes.ContinuousRoundedRectangle
 import kotlinx.coroutines.launch
+import dev.lelonio.square.ui.tv.tvSkips
+import dev.lelonio.square.ui.tv.tvTrap
 
 private const val SHEET_MS = 350
 private val EaseOutCubic = CubicBezierEasing(0.215f, 0.61f, 0.355f, 1f)
@@ -97,6 +102,7 @@ fun GlassSheet(
     open.targetState = visible
     val active = open.currentState || open.targetState
     val dismiss by rememberUpdatedState(onDismiss)
+    val tv = dev.lelonio.square.ui.tv.Tv.active
 
     HostedSheet(active) {
         val host = LocalGlassSheetHost.current
@@ -116,14 +122,23 @@ fun GlassSheet(
                     Modifier
                         .fillMaxSize()
                         .background(GlassBarrierColor)
-                        .clickable(interactionSource = null, indication = null, onClick = onClose),
+                        .tvSkips().clickable(interactionSource = null, indication = null, onClick = onClose),
                 )
             }
             AnimatedVisibility(
                 visibleState = open,
-                enter = slideInVertically(tween(SHEET_MS, easing = EaseOutCubic)) { it },
-                exit = slideOutVertically(tween(SHEET_MS, easing = EaseInCubic)) { it },
-                modifier = Modifier.align(Alignment.BottomCenter),
+                // In the middle of a television, as the action sheet is.
+                enter = if (tv) {
+                    fadeIn(tween(SHEET_MS / 2)) + scaleIn(tween(SHEET_MS, easing = EaseOutCubic), initialScale = 0.92f)
+                } else {
+                    slideInVertically(tween(SHEET_MS, easing = EaseOutCubic)) { it }
+                },
+                exit = if (tv) {
+                    fadeOut(tween(SHEET_MS / 2)) + scaleOut(tween(SHEET_MS / 2), targetScale = 0.96f)
+                } else {
+                    slideOutVertically(tween(SHEET_MS, easing = EaseInCubic)) { it }
+                },
+                modifier = Modifier.align(if (tv) Alignment.Center else Alignment.BottomCenter),
             ) {
                 androidx.activity.compose.BackHandler(enabled = visible, onBack = onClose)
                 val density = LocalDensity.current
@@ -142,8 +157,8 @@ fun GlassSheet(
                 Column(
                     modifier
                         .padding(bottom = bottomInset)
-                        .padding(8.dp)
-                        .fillMaxWidth()
+                        .padding(if (tv) 20.dp else 8.dp)
+                        .then(if (tv) Modifier.width(480.dp) else Modifier.fillMaxWidth())
                         .onSizeChanged { height = it.height }
                         .graphicsLayer {
                             translationY = drag.value
@@ -188,9 +203,9 @@ fun GlassSheet(
                                 ?: dev.lelonio.square.ui.glass.LocalAppBackdrop.current,
                         )
                         // Swallows the taps that would close the sheet.
-                        .clickable(interactionSource = null, indication = null) {},
+                        .tvTrap(visible).tvSkips().clickable(interactionSource = null, indication = null) {},
                 ) {
-                    if (showDragIndicator) {
+                    if (showDragIndicator && !tv) {
                         Spacer(Modifier.height(8.dp))
                         val light = dev.lelonio.square.ui.theme.LocalLightTheme.current
                         Box(

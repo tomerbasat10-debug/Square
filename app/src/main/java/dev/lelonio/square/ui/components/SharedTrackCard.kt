@@ -52,6 +52,8 @@ import dev.lelonio.square.ui.player.GlassSurface
 import dev.lelonio.square.ui.theme.rememberArtworkPalette
 import dev.lelonio.square.ui.theme.softShadow
 import androidx.compose.ui.res.stringResource
+import dev.lelonio.square.ui.tv.tvSkips
+import dev.lelonio.square.ui.tv.tvTrap
 
 /**
  * One song, arriving from outside the app.
@@ -91,7 +93,7 @@ fun BoxScope.SharedTrackCard(
                     effects = { blur(30f.dp.toPx()) },
                     onDrawSurface = { drawRect(Color.Black.copy(alpha = 0.52f)) },
                 )
-                .clickable(interactionSource = null, indication = null, onClick = onDismiss),
+                .tvSkips().clickable(interactionSource = null, indication = null, onClick = onDismiss),
         )
     }
 
@@ -118,7 +120,7 @@ fun BoxScope.SharedTrackCard(
                 .fillMaxWidth()
                 .clip(shape)
                 .softShadow(shape, elevation = 30.dp, spot = 0.4f)
-                .clickable(interactionSource = null, indication = null) {},
+                .tvTrap(visible).tvSkips().clickable(interactionSource = null, indication = null) {},
         ) {
             // The record's own light, thrown on the panel behind it. Blurred
             // past any shape of its own, so what is left is colour: the card of

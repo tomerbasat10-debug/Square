@@ -60,6 +60,7 @@ import dev.lelonio.square.ui.glass.backdrop.shadow.InnerShadow
 import dev.lelonio.square.ui.glass.backdrop.shadow.Shadow
 import dev.lelonio.square.ui.glass.shapes.ContinuousCapsule
 import kotlinx.coroutines.flow.collectLatest
+import dev.lelonio.square.ui.tv.tvSlider
 
 @Composable
 fun LiquidSlider(
@@ -86,6 +87,8 @@ fun LiquidSlider(
     // half the pane it sits in is what hangs the refraction shader.
     thumbRestScale: Float = 1f,
     thumbPressedScale: Float = 1.5f,
+    /** How far a press of the remote's left or right takes it; see tvSlider. */
+    keyStep: Float = (valueRange.endInclusive - valueRange.start) / 40f,
 ) {
 
     val trackBackdrop = rememberLayerBackdrop()
@@ -181,6 +184,20 @@ fun LiquidSlider(
         Box(
             Modifier
                 .matchParentSize()
+                .tvSlider(
+                    value = { dampedDragAnimation.targetValue },
+                    range = valueRange,
+                    step = keyStep,
+                    onChange = {
+                        dampedDragAnimation.updateValue(it)
+                        latestOnValueChange(it)
+                    },
+                    onHold = { dampedDragAnimation.press() },
+                    onFinished = {
+                        dampedDragAnimation.release()
+                        latestOnFinished()
+                    },
+                )
                 .pointerInput(animationScope, trackWidth) {
                     fun seekTo(x: Float) {
                         // Nothing to divide by before the track has been

@@ -56,6 +56,7 @@ import dev.lelonio.square.ui.glass.backdrop.Backdrop
 import dev.lelonio.square.ui.player.GlassInk
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.Check
+import dev.lelonio.square.ui.tv.tvFocus
 
 /**
  * Upstream's GlassPullDownButton: a round GlassButton, 44 dp across, or a
@@ -185,6 +186,7 @@ fun GlassMenuItem(
             // Upstream's 2 dp between rows.
             .padding(vertical = 1.dp)
             .menuRow(enabled = enabled, choose = onClick)
+            .tvFocus(androidx.compose.foundation.shape.RoundedCornerShape(12.dp), scale = 1f)
             .clickable(interactionSource = null, indication = null, enabled = enabled && LocalMenuOpen.current, onClick = onClick)
             .heightIn(min = 44.dp)
             .padding(horizontal = 16.dp, vertical = 8.dp)

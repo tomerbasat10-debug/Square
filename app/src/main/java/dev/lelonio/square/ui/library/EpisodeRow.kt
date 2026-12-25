@@ -1,5 +1,6 @@
 package dev.lelonio.square.ui.library
 
+import dev.lelonio.square.ui.tv.tvFocus
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -161,6 +162,7 @@ internal fun EpisodeRow(
             Box(
                 Modifier
                     .size(36.dp)
+                    .tvFocus(CircleShape, scale = 1f)
                     .clip(CircleShape)
                     .pressable(onMenu, shape = CircleShape, pressedScale = 0.9f),
                 contentAlignment = Alignment.Center,
@@ -175,6 +177,7 @@ internal fun EpisodeRow(
             Box(
                 Modifier
                     .size(36.dp)
+                    .tvFocus(CircleShape, scale = 1f)
                     .clip(CircleShape)
                     .background(ink)
                     .pressable(onClick, shape = CircleShape, pressedScale = 0.9f),

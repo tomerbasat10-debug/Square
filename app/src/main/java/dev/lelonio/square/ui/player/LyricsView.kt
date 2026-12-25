@@ -109,6 +109,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.Sparkle
+import dev.lelonio.square.ui.tv.tvFocus
+import dev.lelonio.square.ui.tv.tvSkips
 import dev.lelonio.square.backend.lyrics.LyricifyParser
 import dev.lelonio.square.data.LyricLine
 import dev.lelonio.square.data.LyricWord
@@ -609,6 +611,7 @@ fun LyricsView(
             } else {
                 Box(
                     modifier = Modifier
+                        .tvFocus(pillShape, scale = 1f)
                         .clip(pillShape)
                         .background(Color.White.copy(alpha = 0.18f))
                         .pressable(onRecenter, shape = pillShape),
@@ -685,6 +688,9 @@ private fun IntroCountdownItem(
         modifier = modifier
             .fillMaxWidth()
             .padding(start = 12.dp, end = 12.dp, top = 36.dp, bottom = 18.dp)
+            // The remote passes the lines by: one stop for each put the whole song
+            // between the transport and the tabs. It moves in the song by the bar.
+            .tvSkips()
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -722,6 +728,9 @@ private fun InterludeDotsItem(
         modifier = modifier
             .fillMaxWidth()
             .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 12.dp)
+            // The remote passes the lines by: one stop for each put the whole song
+            // between the transport and the tabs. It moves in the song by the bar.
+            .tvSkips()
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -1002,6 +1011,9 @@ private fun LyricLineItem(
         modifier = modifier
             .fillMaxWidth()
             .padding(vertical = 2.dp)
+            // The remote passes the lines by: one stop for each put the whole song
+            // between the transport and the tabs. It moves in the song by the bar.
+            .tvSkips()
             .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,

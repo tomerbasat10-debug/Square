@@ -257,7 +257,9 @@ fun AnimatedVisibilityScope.TabPage(
         },
         propagateMinConstraints = true,
     ) {
-        CompositionLocalProvider(LocalPage provides if (stale) null else page, content = content)
+        CompositionLocalProvider(LocalPage provides if (stale) null else page) {
+            dev.lelonio.square.ui.tv.TvPage(route, inFront = staying, hasFirst = route == "settings", content = content)
+        }
         if (blocksWhileMoving && TabMotion.moving) {
             Box(
                 Modifier

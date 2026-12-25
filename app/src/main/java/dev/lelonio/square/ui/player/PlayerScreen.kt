@@ -2,6 +2,10 @@ package dev.lelonio.square.ui.player
 
 import dev.lelonio.square.ui.components.GlassChoiceMenu
 import dev.lelonio.square.ui.components.copyFrame
+import dev.lelonio.square.ui.tv.tvFocus
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.togetherWith
@@ -729,7 +733,9 @@ fun PlayerScreen(
     // which on a page meant to be read from across the room is the page going
     // away. Only while it plays: paused, the phone sleeps as it would anyway.
     val hostView = androidx.compose.ui.platform.LocalView.current
-    val keepAwake = lyricsReading && state.wantsPlay
+    // A television shows its screensaver over anything that does not ask it not
+    // to, the player among them.
+    val keepAwake = (lyricsReading || dev.lelonio.square.ui.tv.Tv.active) && state.wantsPlay
     DisposableEffect(hostView, keepAwake) {
         if (keepAwake) hostView.keepScreenOn = true
         onDispose { if (keepAwake) hostView.keepScreenOn = false }
@@ -1269,6 +1275,14 @@ fun PlayerScreen(
                             alpha = PlayerMorph.controls()
                             compositingStrategy = CompositingStrategy.ModulateAlpha
                         }
+                        // A press of the remote brings the controls back too,
+                        // or it would walk among buttons nobody can see.
+                        .onPreviewKeyEvent {
+                            if (it.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) {
+                                lastTouch = android.os.SystemClock.uptimeMillis()
+                            }
+                            false
+                        }
                         // Watched, never consumed: the touch still does
                         // whatever it was for, and the controls come back
                         // while it does. On the way back up, so the stage has
@@ -1626,6 +1640,7 @@ fun PlayerScreen(
                                         Box(
                                             Modifier
                                                 .requiredSize(36.dp)
+                                                .tvFocus(CircleShape, scale = 1f)
                                                 .clip(CircleShape)
                                                 .background(Color.Black.copy(alpha = 0.35f))
                                                 .pressable(onClick = {
@@ -2876,7 +2891,7 @@ private fun ArtistLine(
 @Composable
 private fun Modifier.plainClickable(onClick: () -> Unit): Modifier {
     val interaction = remember { MutableInteractionSource() }
-    return clickable(interactionSource = interaction, indication = null, onClick = onClick)
+    return tvFocus().clickable(interactionSource = interaction, indication = null, onClick = onClick)
 }
 
 /** Isolated so the ticking position recomposes only these two labels. */
@@ -2956,7 +2971,12 @@ internal fun Controls(
             // player's button is; see Mixes.playing.
             val mixPlaying by dev.lelonio.square.playback.Mixes.playing.collectAsStateWithLifecycle()
             Box {
-            RoundGlassButton(backdrop = backdrop, size = 76.dp, onClick = onTogglePlay) {
+            RoundGlassButton(
+                backdrop = backdrop,
+                size = 76.dp,
+                modifier = Modifier.focusRequester(dev.lelonio.square.ui.tv.TvFocus.play),
+                onClick = onTogglePlay,
+            ) {
                 // A ring around the icon while the track is still being fetched.
                 //
                 // Worth its place here and nowhere else: a YouTube track has to have
@@ -3040,6 +3060,7 @@ private fun KaraokeBadge(amount: Float, acapella: Boolean, backdrop: Backdrop, o
     Row(
         Modifier
             .padding(top = 4.dp)
+            .tvFocus(dev.lelonio.square.ui.glass.shapes.ContinuousCapsule(), scale = 1f)
             .clip(dev.lelonio.square.ui.glass.shapes.ContinuousCapsule())
             // A way to the thing it is talking about: the lyrics, with the
             // control open. A label about a setting that cannot be reached from
@@ -3742,6 +3763,7 @@ private fun SongCard(
                     52.dp * k,
                     true,
                     onTogglePlay,
+                    Modifier.focusRequester(dev.lelonio.square.ui.tv.TvFocus.play),
                 )
                 CardButton(PhosphorIcons.Fill.SkipForward, stringResource(R.string.next), 40.dp * k, state.hasNext, onNext)
                 CardToggle(
@@ -3821,9 +3843,11 @@ private fun CardButton(
     size: androidx.compose.ui.unit.Dp,
     enabled: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Box(
-        Modifier
+        modifier
+            .tvFocus(CircleShape)
             .size(size)
             .clip(CircleShape)
             .background(Color.Black.copy(alpha = 0.35f))

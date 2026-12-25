@@ -1,5 +1,7 @@
 package dev.lelonio.square.ui.settings
 
+import dev.lelonio.square.ui.tv.Tv
+import dev.lelonio.square.ui.tv.tvDial
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -11,6 +13,8 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -103,6 +107,10 @@ fun EqualizerPage(contentPadding: PaddingValues, header: @Composable () -> Unit)
                 Row(
                     Modifier
                         .fillMaxWidth()
+                        .then(
+                            // The switch is no stop of its own for the remote.
+                            if (Tv.active) Modifier.clickable { Equalizer.setEnabled(editing, !curve.enabled) } else Modifier,
+                        )
                         .padding(start = 18.dp, end = 12.dp, top = 14.dp, bottom = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -278,10 +286,10 @@ private fun CurveEditor(
                 )
             }
         }
+        Box(Modifier.fillMaxWidth().height(EDITOR_HEIGHT)) {
         Canvas(
             Modifier
-                .fillMaxWidth()
-                .height(300.dp)
+                .fillMaxSize()
                 .padding(vertical = 6.dp)
                 .pointerInput(bands) {
                     val pad = KNOB_RADIUS.toPx()
@@ -378,6 +386,25 @@ private fun CurveEditor(
                 drawCircle(accent, radius, centre)
             }
         }
+        // The remote's own way at the bands: each a stop, held with OK and then
+        // moved with up and down.
+        if (Tv.active) Row(Modifier.fillMaxSize()) {
+            for (band in 0 until bands) {
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .padding(horizontal = 4.dp, vertical = 9.dp)
+                        .tvDial(
+                            onStep = { up ->
+                                latestOnGain(band, (gains[band] + up).coerceIn(-Equalizer.RANGE_DB, Equalizer.RANGE_DB))
+                            },
+                            onHold = { held -> active = if (held) band else null },
+                        ),
+                )
+            }
+        }
+        }
         Row(Modifier.fillMaxWidth()) {
             Equalizer.FREQUENCIES.forEach { frequency ->
                 Text(
@@ -391,7 +418,7 @@ private fun CurveEditor(
             }
         }
         Text(
-            stringResource(R.string.eq_hint),
+            stringResource(if (Tv.active) R.string.eq_hint_tv else R.string.eq_hint),
             style = MaterialTheme.typography.bodySmall,
             color = InkDim,
             textAlign = TextAlign.Center,
@@ -444,7 +471,7 @@ private fun outputName(key: String, names: Map<String, String>): String {
     names[key]?.takeIf { it.isNotBlank() }?.let { return it }
     return stringResource(
         when (AudioRoute.kindOf(key)) {
-            AudioRoute.Kind.SPEAKER -> R.string.eq_speaker
+            AudioRoute.Kind.SPEAKER -> if (Tv.active) R.string.eq_speaker_tv else R.string.eq_speaker
             AudioRoute.Kind.WIRED -> R.string.eq_wired
             AudioRoute.Kind.BLUETOOTH -> R.string.eq_bluetooth
             AudioRoute.Kind.USB -> R.string.eq_usb
@@ -454,7 +481,7 @@ private fun outputName(key: String, names: Map<String, String>): String {
 }
 
 private fun iconFor(key: String): ImageVector = when (AudioRoute.kindOf(key)) {
-    AudioRoute.Kind.SPEAKER -> PhosphorIcons.Regular.DeviceMobileSpeaker
+    AudioRoute.Kind.SPEAKER -> if (Tv.active) PhosphorIcons.Regular.SpeakerHifi else PhosphorIcons.Regular.DeviceMobileSpeaker
     AudioRoute.Kind.WIRED -> PhosphorIcons.Regular.Headphones
     AudioRoute.Kind.BLUETOOTH -> PhosphorIcons.Regular.Bluetooth
     AudioRoute.Kind.USB -> PhosphorIcons.Regular.Usb
@@ -470,3 +497,6 @@ private fun decibels(db: Float): String {
 }
 
 private val KNOB_RADIUS = 10.dp
+
+/** The curve and its bands. */
+private val EDITOR_HEIGHT = 300.dp

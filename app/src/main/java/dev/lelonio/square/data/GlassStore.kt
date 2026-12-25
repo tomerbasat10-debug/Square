@@ -105,6 +105,17 @@ class GlassStore(private val context: Context) {
         _barFolds.value = prefs.getBoolean(KEY_BAR_FOLDS, true)
     }
 
+    /** Whether the listener has picked a profile, which is then theirs. */
+    val chosen: Boolean get() = prefs.contains(KEY_PROFILE)
+
+    /** The box was measured, and draws the glass slower than the screen shows it. */
+    fun tooHeavy() {
+        if (chosen) return
+        prefs.edit().putBoolean(KEY_TOO_HEAVY, true).apply()
+        _profile.value = GlassProfile.Performance
+        _config.value = read()
+    }
+
     fun setVibrancy(value: Float) = putFloat(KEY_VIBRANCY, value)
 
     fun setBlur(value: Float) = putFloat(KEY_BLUR, value)
@@ -210,7 +221,7 @@ class GlassStore(private val context: Context) {
 
     /** True while any of the numbers differ from the chosen profile's own. */
     val customised: Boolean
-        get() = prefs.all.keys.any { it != KEY_PROFILE }
+        get() = prefs.all.keys.any { it != KEY_PROFILE && it != KEY_TOO_HEAVY }
 
     private fun putFloat(key: String, value: Float) {
         prefs.edit().putFloat(key, value).apply()
@@ -275,7 +286,10 @@ class GlassStore(private val context: Context) {
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
         val isLowRam = am?.isLowRamDevice == true
         val isOldAndroid = Build.VERSION.SDK_INT < Build.VERSION_CODES.S
-        return if (isLowRam || isOldAndroid) {
+        // A television box says nothing of its GPU: it starts with the glass,
+        // and is measured drawing it; see TvGlassWatch.
+        val weakBox = dev.lelonio.square.ui.tv.Tv.active && prefs.getBoolean(KEY_TOO_HEAVY, false)
+        return if (isLowRam || isOldAndroid || weakBox) {
             GlassProfile.Performance
         } else {
             GlassProfile.Balanced
@@ -285,6 +299,7 @@ class GlassStore(private val context: Context) {
     private companion object {
         const val FILE_NAME = "square_glass"
         const val KEY_PROFILE = "profile"
+        const val KEY_TOO_HEAVY = "tv_too_heavy"
         const val KEY_VIBRANCY = "vibrancy"
         const val KEY_BLUR = "blur"
         const val KEY_LENS_HEIGHT = "lens_height"

@@ -30,6 +30,14 @@
         android:maxSdkVersion="32" />
 
     <!--
+      Televisions, in the same app: found by their stores and launchers, and
+      still installed on every phone, which has a touchscreen and no leanback.
+    -->
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
+    <!--
       Package visibility, required from Android 11 to see any of this. Without
       it a downloader is invisible to resolve and to setPackage alike, so the
       hand-off cannot tell an installed app from an absent one and every link
@@ -41,6 +49,10 @@
             <action android:name="android.intent.action.SEND" />
             <data android:mimeType="text/plain" />
         </intent>
+        <!-- The remote's microphone, for the search on a television. -->
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
     </queries>
 
     <!-- The back gesture drives the way out of a page; see PageMorph. -->
@@ -49,6 +61,7 @@
         android:name=".SquareApplication"
         android:networkSecurityConfig="@xml/network_security_config"
         android:allowBackup="false"
+        android:banner="@drawable/tv_banner"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:localeConfig="@xml/locales_config"
@@ -69,11 +82,12 @@
             android:exported="true"
             android:launchMode="singleTask"
             android:supportsPictureInPicture="true"
-            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboardHidden"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboard|keyboardHidden|navigation"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
                 <!-- A music player, for whatever lists the phone's music apps. -->
                 <category android:name="android.intent.category.APP_MUSIC" />
             </intent-filter>

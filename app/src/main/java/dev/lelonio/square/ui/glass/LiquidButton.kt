@@ -40,6 +40,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.lelonio.square.ui.glass.backdrop.Backdrop
 import dev.lelonio.square.ui.glass.shapes.ContinuousCapsule
+import dev.lelonio.square.ui.tv.tvFocus
+import dev.lelonio.square.ui.tv.tvSkips
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -197,6 +199,8 @@ fun LiquidButton(
     Row(
         modifier
             .then(if (enabled) Modifier else Modifier.graphicsLayer { alpha = 0.5f })
+            // The mark on its plate is glass with nothing to press.
+            .then(if (isInteractive) Modifier.tvFocus(shape, scale = 1.08f, onMenu = onLongClick) else Modifier.tvSkips())
             // Read outside the stretch, as upstream's Listener and
             // GestureDetector sit outside LiquidStretch.
             .then(if (isInteractive) press.gestureModifier else Modifier)

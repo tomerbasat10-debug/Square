@@ -64,6 +64,15 @@ fun SwipeToQueue(
     onRemove: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
+    // The remote cannot drag a row. Queueing is on the row's own menu, held
+    // down; taking it out is a button beside it.
+    if (dev.lelonio.square.ui.tv.Tv.active) {
+        Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { content() }
+            onRemove?.let { dev.lelonio.square.ui.tv.TvRowAction(PhosphorIcons.Regular.Trash, stringResource(R.string.delete), it) }
+        }
+        return
+    }
     val offset = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current

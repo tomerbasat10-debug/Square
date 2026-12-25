@@ -155,7 +155,7 @@ fun SquareTheme(
         MaterialTheme(
             colorScheme = scheme,
             typography = if (systemFont) SystemTypography else SpotTypography,
-            content = content,
+            content = { dev.lelonio.square.ui.tv.TvTheme(scheme.onSurface, content) },
         )
     }
 }

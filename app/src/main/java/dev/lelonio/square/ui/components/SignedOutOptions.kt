@@ -1,5 +1,6 @@
 package dev.lelonio.square.ui.components
 
+import dev.lelonio.square.ui.tv.tvFocus
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
@@ -44,6 +45,7 @@ private fun QuietLink(text: String, onClick: () -> Unit) {
         fontWeight = FontWeight.SemiBold,
         color = InkDim,
         modifier = Modifier
+            .tvFocus(CircleShape, scale = 1f)
             .clip(CircleShape)
             .pressable(onClick, shape = CircleShape)
             .padding(horizontal = 16.dp, vertical = 10.dp),

@@ -1,5 +1,7 @@
 package dev.lelonio.square.ui.player
 
+import dev.lelonio.square.ui.tv.tvSlider
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -167,6 +169,8 @@ fun GlassProgressBar(
             valueRange = 0f..1f,
             // A second of a long song is still a step the thumb should take.
             visibilityThreshold = 0.0005f,
+            // Five seconds of the song to a press of the remote.
+            keyStep = if (durationMs > 0) (5_000f / durationMs).coerceAtMost(0.1f) else 0f,
             backdrop = backdrop,
             accentColor = accentColor,
             trackColor = trackColor,
@@ -202,6 +206,16 @@ fun GlassProgressBar(
             // The touch target is taller than the bar. A 6dp-high capsule is
             // accurate to look at and almost impossible to grab.
             .height(28.dp)
+            .tvSlider(
+                value = { scrubbing ?: progressOf(positionMs.value, durationMs) },
+                range = 0f..1f,
+                step = if (durationMs > 0) (5_000f / durationMs).coerceAtMost(0.1f) else 0f,
+                onChange = { scrubbing = it },
+                onFinished = {
+                    scrubbing?.let { onSeek((it * durationMs).toLong()) }
+                    scrubbing = null
+                },
+            )
             .pointerInput(durationMs) {
                 width = size.width.toFloat()
                 detectTapGestures { offset ->

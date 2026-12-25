@@ -44,6 +44,7 @@ import com.adamglin.phosphoricons.regular.Desktop
 import com.adamglin.phosphoricons.regular.DeviceMobile
 import com.adamglin.phosphoricons.regular.SpeakerHifi
 import com.adamglin.phosphoricons.regular.Television
+import dev.lelonio.square.ui.tv.tvSkips
 
 /** The Spotify Connect device picker. */
 @Composable
@@ -60,7 +61,7 @@ fun DevicePicker(
             // Catches the tap that closes it, and dims what is behind so the
             // sheet reads as being in front rather than as another panel.
             .background(Color.Black.copy(alpha = 0.45f))
-            .clickable(interactionSource = null, indication = null, onClick = onDismiss),
+            .tvSkips().clickable(interactionSource = null, indication = null, onClick = onDismiss),
         contentAlignment = Alignment.BottomCenter,
     ) {
         GlassSurface(
@@ -72,7 +73,7 @@ fun DevicePicker(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(28.dp))
                 // Swallows taps so one inside the sheet does not dismiss it.
-                .clickable(interactionSource = null, indication = null) {},
+                .tvSkips().clickable(interactionSource = null, indication = null) {},
         ) {
             Column(Modifier.padding(vertical = 18.dp)) {
                 Row(
