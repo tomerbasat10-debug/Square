@@ -1373,13 +1373,12 @@ private fun LyricLineItem(
                 Text(
                     text = translation,
                     style = MaterialTheme.typography.bodyMedium.copy(
-                        // On the side of the line it translates.
-                        textDirection = androidx.compose.ui.text.style.TextDirection.Unspecified,
                         fontSize = (19 * visualSettings.lyricsSize).sp,
                         lineHeight = (24 * visualSettings.lyricsSize).sp,
                     ),
                     color = Color.White.copy(alpha = 0.68f),
-                    textAlign = if (isOpposite) TextAlign.End else TextAlign.Start,
+                    // On the side of the line it translates.
+                    textAlign = dev.lelonio.square.ui.theme.pageSide(end = isOpposite),
                     modifier = Modifier.padding(top = 6.dp),
                 )
             }
@@ -1855,6 +1854,9 @@ private fun lyricTextStyle(isBackground: Boolean = false): TextStyle {
     val baseSize = if (isBackground) BG_BASE_FONT_SP else LEAD_BASE_FONT_SP
     val baseLineHeight = if (isBackground) BG_BASE_LINE_HEIGHT_SP else LEAD_BASE_LINE_HEIGHT_SP
     return MaterialTheme.typography.headlineSmall.copy(
+        // The song's direction, not each line's.
+        textDirection = androidx.compose.ui.text.style.TextDirection.Unspecified,
+        textAlign = TextAlign.Unspecified,
         fontWeight = if (isBackground) FontWeight.SemiBold else FontWeight.Black,
         fontSize = (baseSize * visualSettings.lyricsSize).sp,
         lineHeight = (baseLineHeight * visualSettings.lyricsSize).sp,

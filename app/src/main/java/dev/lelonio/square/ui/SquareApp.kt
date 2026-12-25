@@ -1,5 +1,6 @@
 package dev.lelonio.square.ui
 
+import dev.lelonio.square.ui.theme.ownDirection
 import dev.lelonio.square.ui.components.TravelEasing
 import dev.lelonio.square.ui.components.LocalTabShared
 import dev.lelonio.square.ui.components.TabMotion
@@ -5318,7 +5319,7 @@ private fun BarSearchField(
     val light = dev.lelonio.square.ui.glass.isLightGlassPage()
     val iconColor = if (light) Color(0x99000000) else Color(0x99FFFFFF)
     val textColor = ink.copy(alpha = 0.9f)
-    val textStyle = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, lineHeight = 1.2.em, color = textColor)
+    val textStyle = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, lineHeight = 1.2.em, color = textColor).ownDirection()
     Row(
         modifier.padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,

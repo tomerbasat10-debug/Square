@@ -1,5 +1,6 @@
 package dev.lelonio.square.ui.home
 
+import dev.lelonio.square.ui.theme.ownDirection
 import dev.lelonio.square.ui.tv.tvFirst
 import dev.lelonio.square.ui.tv.tvFocus
 import dev.lelonio.square.ui.components.arrives
@@ -1073,10 +1074,10 @@ private fun WrappedHero(background: dev.lelonio.square.data.SpotifyWrapped.Anima
                 color = Color.White,
                 style = androidx.compose.ui.text.TextStyle(
                     shadow = androidx.compose.ui.graphics.Shadow(Color.Black, blurRadius = 12f),
-                    // Its own style, so the theme's direction is not in it.
-                    textDirection = androidx.compose.ui.text.style.TextDirection.Content,
-                ),
-                textAlign = TextAlign.Center,
+                ).ownDirection().let {
+                    // In the middle, where its page is read from the right.
+                    if (it.textAlign == TextAlign.Right) it.copy(textAlign = TextAlign.Center) else it
+                },
                 fontSize = 14.sp,
                 modifier = Modifier.padding(top = 6.dp),
             )

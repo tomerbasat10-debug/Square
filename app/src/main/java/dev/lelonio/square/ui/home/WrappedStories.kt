@@ -371,7 +371,7 @@ private fun StoryLine(line: SpotifyWrapped.Block.Line, accent: Color, modifier: 
         lineHeight = size * 1.1f,
         fontFamily = wrappedFont(line.weight, line.width),
         fontWeight = FontWeight(line.weight.coerceIn(100, 1000)),
-        textAlign = if (line.centered) TextAlign.Center else TextAlign.Start,
+        textAlign = if (line.centered) TextAlign.Center else dev.lelonio.square.ui.theme.pageSide(),
         // Shadowed where it stands straight on the animation; a pill is its
         // own ground.
         style = androidx.compose.material3.LocalTextStyle.current.copy(

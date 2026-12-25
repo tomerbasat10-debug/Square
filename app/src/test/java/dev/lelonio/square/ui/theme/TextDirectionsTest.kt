@@ -53,6 +53,31 @@ class TextDirectionsTest {
         assertEquals(name.size.width.toFloat(), name.getLineRight(0), 2f)
     }
 
+    private fun value(direction: LayoutDirection): TextLayoutResult {
+        lateinit var result: TextLayoutResult
+        compose.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                MaterialTheme(typography = ownDirections(MaterialTheme.typography)) {
+                    Text(
+                        "Pixel 9",
+                        Modifier.fillMaxWidth(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        textAlign = pageSide(end = true),
+                        onTextLayout = { result = it },
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+        return result
+    }
+
+    @Test fun `an english value stands at the far end of a hebrew row`() =
+        assertEquals(0f, value(LayoutDirection.Rtl).getLineLeft(0), 2f)
+
+    @Test fun `and at the far end of an english one`() =
+        value(LayoutDirection.Ltr).let { assertEquals(it.size.width.toFloat(), it.getLineRight(0), 2f) }
+
     @Test fun `an english page is as it was`() {
         val name = laidOut("50 Cent.", LayoutDirection.Ltr)
         assertEquals(0f, name.getLineLeft(0), 2f)

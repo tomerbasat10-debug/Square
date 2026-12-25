@@ -14,6 +14,7 @@
 
 package dev.lelonio.square.ui.components
 
+import dev.lelonio.square.ui.theme.ownDirection
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -181,7 +182,7 @@ fun GlassSearchBar(
                     .padding(start = if (icon != null) 8.dp else 0.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
-                val style = TextStyle(fontSize = 16.sp, lineHeight = 1.2.em, color = textColor)
+                val style = TextStyle(fontSize = 16.sp, lineHeight = 1.2.em, color = textColor).ownDirection()
                 if (field.text.isEmpty()) {
                     Text(
                         placeholder,

@@ -16,19 +16,19 @@ import androidx.compose.ui.unit.LayoutDirection
  * English sentence had its full stop before it. What it says decides now, and
  * it stays on the side of the page it was on.
  *
- * `headlineSmall` is left out: it is the lyrics', which follow the page.
+ * The lyrics take theirs back off: they work with the direction of the song.
  */
 @Composable
 internal fun ownDirections(base: Typography): Typography {
     if (LocalLayoutDirection.current != LayoutDirection.Rtl) return base
     return remember(base) {
-        fun TextStyle.own() = copy(textDirection = TextDirection.Content, textAlign = TextAlign.Right)
         base.copy(
             displayLarge = base.displayLarge.own(),
             displayMedium = base.displayMedium.own(),
             displaySmall = base.displaySmall.own(),
             headlineLarge = base.headlineLarge.own(),
             headlineMedium = base.headlineMedium.own(),
+            headlineSmall = base.headlineSmall.own(),
             titleLarge = base.titleLarge.own(),
             titleMedium = base.titleMedium.own(),
             titleSmall = base.titleSmall.own(),
@@ -41,3 +41,18 @@ internal fun ownDirections(base: Typography): Typography {
         )
     }
 }
+
+private fun TextStyle.own() = copy(textDirection = TextDirection.Content, textAlign = TextAlign.Right)
+
+/** The same for a style that does not come from the theme. */
+@Composable
+internal fun TextStyle.ownDirection(): TextStyle =
+    if (LocalLayoutDirection.current == LayoutDirection.Rtl) own() else this
+
+/**
+ * The side of the page a text starts on, or with [end] the other one. Start and
+ * End are the text's own sides, and an English text's are not a Hebrew page's.
+ */
+@Composable
+internal fun pageSide(end: Boolean = false): TextAlign =
+    if ((LocalLayoutDirection.current == LayoutDirection.Rtl) != end) TextAlign.Right else TextAlign.Left

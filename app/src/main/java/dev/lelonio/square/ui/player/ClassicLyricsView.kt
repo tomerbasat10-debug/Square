@@ -147,6 +147,9 @@ fun ClassicLyricsView(
                         AnnotatedString(line.text.ifBlank { "♪" })
                     },
                     style = MaterialTheme.typography.headlineSmall.copy(
+                        // The song's direction, not each line's.
+                        textDirection = androidx.compose.ui.text.style.TextDirection.Unspecified,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Unspecified,
                         fontSize = 24.sp,
                         lineHeight = 31.sp,
                         fontWeight = FontWeight.Bold,
@@ -158,6 +161,8 @@ fun ClassicLyricsView(
                     Text(
                         translation,
                         style = MaterialTheme.typography.bodyLarge,
+                        // On the side of the line it translates.
+                        textAlign = dev.lelonio.square.ui.theme.pageSide(),
                         color = ink.copy(alpha = ink.alpha * 0.75f),
                         modifier = Modifier.padding(top = 4.dp),
                     )

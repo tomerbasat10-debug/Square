@@ -2394,7 +2394,7 @@ private fun UpdateRow(onNeedsPermission: (Updater.State.Available) -> Unit) {
                 status,
                 style = MaterialTheme.typography.bodyMedium,
                 color = InkDim,
-                textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                textAlign = dev.lelonio.square.ui.theme.pageSide(end = true),
             )
         }
     }
@@ -2845,7 +2845,7 @@ private fun InfoRow(label: String, value: String, icon: ImageVector? = null) {
             value,
             style = MaterialTheme.typography.bodyMedium,
             color = InkDim,
-            textAlign = androidx.compose.ui.text.style.TextAlign.End,
+            textAlign = dev.lelonio.square.ui.theme.pageSide(end = true),
             modifier = Modifier.weight(1f),
         )
     }
