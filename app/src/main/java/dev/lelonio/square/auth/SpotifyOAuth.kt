@@ -99,6 +99,9 @@ object SpotifyOAuth {
         "user-top-read",
     )
 
+    /** The same, as every request for a session writes them. */
+    internal val scope: String get() = SCOPES.joinToString(" ")
+
     private const val TAG = "SpotOAuth"
 
     private val http = OkHttpClient()
@@ -245,14 +248,18 @@ object SpotifyOAuth {
                 }
                 error("token request failed (${response.code}): $body")
             }
-            val json = JSONObject(body)
-            val expiresIn = json.optLong("expires_in", 3600)
-            return Tokens(
-                accessToken = json.getString("access_token"),
-                refreshToken = json.optString("refresh_token").takeIf { it.isNotEmpty() },
-                expiresAtMillis = System.currentTimeMillis() + expiresIn * 1000,
-            )
+            return tokensFrom(body)
         }
+    }
+
+    internal fun tokensFrom(body: String): Tokens {
+        val json = JSONObject(body)
+        val expiresIn = json.optLong("expires_in", 3600)
+        return Tokens(
+            accessToken = json.getString("access_token"),
+            refreshToken = json.optString("refresh_token").takeIf { it.isNotEmpty() },
+            expiresAtMillis = System.currentTimeMillis() + expiresIn * 1000,
+        )
     }
 
     private fun randomVerifier(): String = ByteArray(64)

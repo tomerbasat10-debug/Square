@@ -4818,6 +4818,12 @@ fun SquareApp(
                         },
                     )
                 }
+
+                // Over the tutorial and the pages alike: both ask to sign in.
+                val signInCode by viewModel.signInCode.collectAsStateWithLifecycle()
+                signInCode?.let { code ->
+                    dev.lelonio.square.ui.tv.TvSignInScreen(code, onCancel = viewModel::cancelSignInFromPhone)
+                }
             }
         }
     }

@@ -2721,11 +2721,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private var loginJob: Job? = null
 
+    /** The code a television shows to be signed in from a phone; null when it is not waiting for one. */
+    private val _signInCode = MutableStateFlow<dev.lelonio.square.auth.SpotifyPairing.Code?>(null)
+    val signInCode: StateFlow<dev.lelonio.square.auth.SpotifyPairing.Code?> = _signInCode.asStateFlow()
+
+    /** The session, by way of the listener's phone: a television has no browser to sign in with. */
+    private suspend fun signInFromPhone() = try {
+        dev.lelonio.square.auth.SpotifyPairing.signIn { _signInCode.value = it }
+    } finally {
+        _signInCode.value = null
+    }
+
+    fun cancelSignInFromPhone() {
+        if (_signInCode.value == null) return
+        loginJob?.cancel()
+        _state.value = UiState.LoggedOut
+    }
+
     fun logIn() {
         loginJob?.takeIf { it.isActive }?.let { return }
         loginJob = viewModelScope.launch {
             _state.value = UiState.Loading
-            runCatching { SpotifyOAuth.authorize(getApplication()) }
+            runCatching {
+                if (dev.lelonio.square.ui.tv.Tv.active) signInFromPhone() else SpotifyOAuth.authorize(getApplication())
+            }
                 .onSuccess {
                     container.tokenStore.save(it)
                     // The service was created before this session existed, so it has
@@ -2735,6 +2754,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 .onFailure {
                     if (it is kotlinx.coroutines.CancellationException) return@launch
+                    if (it is dev.lelonio.square.auth.SpotifyPairing.Refused) {
+                        _state.value = UiState.LoggedOut
+                        return@launch
+                    }
                     android.util.Log.e(TAG, "login failed: ${chain(it)}", it)
                     _state.value = UiState.Failed(describe(it))
                 }

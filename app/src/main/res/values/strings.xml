@@ -75,6 +75,12 @@
     <string name="now_playing">Now playing</string>
     <string name="unofficial_client">Unofficial client for Premium accounts</string>
     <string name="log_in_with_spotify">Log in with Spotify</string>
+    <string name="tv_sign_in_title">Sign in with your phone</string>
+    <string name="tv_sign_in_intro">Nothing to type here, and nothing to install.</string>
+    <string name="tv_sign_in_step_1">Point your phone\'s camera at the code, and open the link.</string>
+    <string name="tv_sign_in_step_2">Sign in to Spotify if it asks, and approve.</string>
+    <string name="tv_sign_in_step_3">No camera? Open this page and type the code:</string>
+    <string name="tv_sign_in_waiting">Waiting for your phone…</string>
     <string name="connect">Connect</string>
     <string name="client_id">Client ID</string>
 

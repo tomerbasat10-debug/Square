@@ -310,7 +310,7 @@ fun jamTitle(session: Jam.Session): String =
     stringResource(R.string.jam_of, session.members.firstOrNull { it.owner }?.name ?: session.members.firstOrNull()?.name.orEmpty())
 
 /** [text] as a QR code, black on white. */
-private fun qrOf(text: String): androidx.compose.ui.graphics.ImageBitmap? = runCatching {
+internal fun qrOf(text: String): androidx.compose.ui.graphics.ImageBitmap? = runCatching {
     val matrix = com.google.zxing.qrcode.QRCodeWriter()
         .encode(text, com.google.zxing.BarcodeFormat.QR_CODE, 512, 512, mapOf(com.google.zxing.EncodeHintType.MARGIN to 0))
     val bitmap = android.graphics.Bitmap.createBitmap(matrix.width, matrix.height, android.graphics.Bitmap.Config.ARGB_8888)

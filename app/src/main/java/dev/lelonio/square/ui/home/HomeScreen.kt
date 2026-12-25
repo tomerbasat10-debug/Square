@@ -249,7 +249,7 @@ fun HomeScreen(
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(horizontal = 40.dp),
             )
-            GlassAction(stringResource(R.string.log_in_with_spotify), backdrop, onLogIn)
+            GlassAction(stringResource(R.string.log_in_with_spotify), backdrop, onLogIn, Modifier.tvFirst())
             dev.lelonio.square.ui.components.SignedOutOptions(onUseYouTube, onOpenSettings)
         }
 
@@ -1582,10 +1582,11 @@ private fun ChipRow(
 
 /** A glass pill, for the handful of places that need a button at all. */
 @Composable
-private fun GlassAction(label: String, backdrop: Backdrop, onClick: () -> Unit) {
+private fun GlassAction(label: String, backdrop: Backdrop, onClick: () -> Unit, modifier: Modifier = Modifier) {
     LiquidButton(
         onClick = onClick,
         backdrop = backdrop,
+        modifier = modifier,
         contentHeight = 50.dp,
         contentPadding = 26.dp,
     ) {
