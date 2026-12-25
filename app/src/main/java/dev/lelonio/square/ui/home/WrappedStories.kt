@@ -1,6 +1,10 @@
 package dev.lelonio.square.ui.home
 
+import dev.lelonio.square.ui.tv.Tv
+import dev.lelonio.square.ui.tv.takeWhenReady
 import dev.lelonio.square.ui.tv.tvFocus
+import dev.lelonio.square.ui.tv.tvStories
+import dev.lelonio.square.ui.tv.tvStory
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -25,7 +29,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -42,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -63,6 +70,7 @@ import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Bold
 import com.adamglin.phosphoricons.Fill
 import com.adamglin.phosphoricons.bold.X
+import com.adamglin.phosphoricons.fill.Pause
 import com.adamglin.phosphoricons.fill.Play
 import dev.lelonio.square.R
 import dev.lelonio.square.data.SpotifyWrapped
@@ -96,7 +104,14 @@ fun WrappedStories(
     ) {
         val scope = androidx.compose.runtime.rememberCoroutineScope()
         var index by remember { mutableIntStateOf(0) }
-        var held by remember { mutableStateOf(false) }
+        var touched by remember { mutableStateOf(false) }
+        // On a television OK holds a story and lets it go, and it waits while
+        // the remote is on its song or on the way out.
+        var paused by remember { mutableStateOf(false) }
+        var away by remember { mutableStateOf(false) }
+        val held = touched || paused || away
+        val page = remember { FocusRequester() }
+        val scrolls = remember(stories) { stories.map { ScrollState(0) } }
         val progress = remember { Animatable(0f) }
         val story = stories[index]
         val accent = story.accent?.let { Color(it) } ?: Color(0xFFA1A2F7)
@@ -124,7 +139,12 @@ fun WrappedStories(
                 onDismiss(); return
             }
             progress.snapTo(0f)
+            paused = false
             index = to
+        }
+        if (Tv.active) {
+            // Also when what the remote was on went with its story.
+            LaunchedEffect(index) { page.takeWhenReady(tries = 10) }
         }
 
         Box(
@@ -152,16 +172,17 @@ fun WrappedStories(
                 .pointerInput(stories) {
                     detectTapGestures(
                         onPress = {
-                            held = true
+                            touched = true
                             tryAwaitRelease()
-                            held = false
+                            touched = false
                         },
                         onTap = { at ->
                             val forward = at.x > size.width / 3f
                             scope.launch { go(if (forward) index + 1 else index - 1) }
                         },
                     )
-                },
+                }
+                .tvStories(onStep = { by -> scope.launch { go(index + by) } }),
         ) {
             // Spotify's background for the story, under everything else.
             story.background?.let { animation ->
@@ -215,8 +236,16 @@ fun WrappedStories(
                         color = Color.White,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f),
                     )
+                    if (paused) {
+                        Icon(
+                            PhosphorIcons.Fill.Pause,
+                            contentDescription = stringResource(R.string.pause),
+                            tint = Color.White,
+                            modifier = Modifier.padding(start = 10.dp).size(16.dp),
+                        )
+                    }
+                    Spacer(Modifier.weight(1f))
                     Icon(
                         PhosphorIcons.Bold.X,
                         contentDescription = stringResource(R.string.close),
@@ -237,13 +266,23 @@ fun WrappedStories(
                             fadeOut(tween(180))
                     },
                     label = "wrappedStory",
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .tvStory(page, { scrolls[index] }, onOk = { paused = !paused }, onAway = { away = it }),
                 ) { shown ->
-                    StoryPage(stories[shown], accent = stories[shown].accent?.let { Color(it) } ?: accent)
+                    StoryPage(stories[shown], accent = stories[shown].accent?.let { Color(it) } ?: accent, scrolls[shown])
                 }
 
                 story.song?.let { song ->
-                    SongPill(song, onPlay = { onPlay(song) })
+                    SongPill(
+                        song,
+                        onPlay = { onPlay(song) },
+                        modifier = if (Tv.active) {
+                            Modifier.align(Alignment.CenterHorizontally).widthIn(max = 460.dp).padding(bottom = 12.dp)
+                        } else {
+                            Modifier
+                        },
+                    )
                 }
             }
         }
@@ -251,12 +290,15 @@ fun WrappedStories(
 }
 
 @Composable
-private fun StoryPage(story: SpotifyWrapped.Story, accent: Color) {
+private fun StoryPage(story: SpotifyWrapped.Story, accent: Color, scroll: ScrollState) {
     Column(
         Modifier
             .fillMaxSize()
             .semantics { contentDescription = story.title }
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scroll)
+            // A phone's column on a television, in the middle: across the whole
+            // screen a rank and its name stood a wall apart.
+            .then(if (Tv.active) Modifier.wrapContentWidth().widthIn(max = 600.dp) else Modifier)
             .padding(horizontal = 24.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
     ) {
@@ -445,8 +487,8 @@ private fun CountUp(value: Long, accent: Color, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun SongPill(song: SpotifyWrapped.Song, onPlay: () -> Unit) {
-    AnimatedContent(targetState = song, label = "wrappedSong") { shown ->
+private fun SongPill(song: SpotifyWrapped.Song, onPlay: () -> Unit, modifier: Modifier = Modifier) {
+    AnimatedContent(targetState = song, label = "wrappedSong", modifier = modifier) { shown ->
         Row(
             Modifier
                 .padding(horizontal = 16.dp, vertical = 12.dp)

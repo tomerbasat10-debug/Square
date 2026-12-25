@@ -2996,8 +2996,12 @@ private fun Modifier.plainClickable(onClick: () -> Unit): Modifier {
 
 /** Isolated so the ticking position recomposes only these two labels. */
 @Composable
-internal fun TimeRow(positionMs: State<Long>, durationMs: Long) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+internal fun TimeRow(positionMs: State<Long>, durationMs: Long) = dev.lelonio.square.ui.tv.TvTransport {
+    // Clear of the ring round the bar.
+    Row(
+        Modifier.fillMaxWidth().padding(top = if (Tv.active) 6.dp else 0.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
         Text(
             formatDuration(positionMs.value),
             style = MaterialTheme.typography.bodySmall,
@@ -3025,7 +3029,7 @@ internal fun Controls(
      * the rest while the lyrics are read alone, and the three discs stay put.
      */
     toggles: Float = 1f,
-) {
+) = dev.lelonio.square.ui.tv.TvTransport {
     // One blend group, as upstream draws a row of glass buttons: a pressed
     // disc swells towards its neighbour and melts into it as they meet.
     GlassBlendGroup(backdrop = backdrop, modifier = Modifier.fillMaxWidth()) {
@@ -3876,6 +3880,7 @@ private fun SongCard(
                     .padding(start = 6.dp, end = 6.dp, bottom = 12.dp),
             ) {
             val k = (maxWidth / CARD_CONTROLS_WIDTH).coerceAtMost(1f)
+            dev.lelonio.square.ui.tv.TvTransport {
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -3913,6 +3918,7 @@ private fun SongCard(
                     36.dp * k,
                     onCycleRepeat,
                 )
+            }
             }
             }
         }

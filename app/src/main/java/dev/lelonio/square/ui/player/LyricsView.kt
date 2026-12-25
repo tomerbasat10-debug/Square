@@ -1373,6 +1373,8 @@ private fun LyricLineItem(
                 Text(
                     text = translation,
                     style = MaterialTheme.typography.bodyMedium.copy(
+                        // On the side of the line it translates.
+                        textDirection = androidx.compose.ui.text.style.TextDirection.Unspecified,
                         fontSize = (19 * visualSettings.lyricsSize).sp,
                         lineHeight = (24 * visualSettings.lyricsSize).sp,
                     ),

@@ -881,6 +881,10 @@
     <string name="tv_lines_take">OK to choose a line</string>
     <string name="tv_lines_choose">Up and down to choose, OK to play from there</string>
     <string name="tv_lines_read">Up and down to read on, Back when done</string>
+    <!-- %1$s: what the button does, "Log out". Shown after one press, for the second. -->
+    <string name="tv_sure">%1$s? Press again</string>
+    <string name="tv_link">Point your phone\'s camera at the code</string>
+    <string name="tv_type_on_phone">Easier from your phone: type with the remote in the Google Home app. Back leaves.</string>
     <string name="tv_sync">Match the words to the sound</string>
     <string name="tv_sync_take">OK to match the words to the sound</string>
     <string name="tv_sync_move">Up: words later  ·  Down: earlier</string>

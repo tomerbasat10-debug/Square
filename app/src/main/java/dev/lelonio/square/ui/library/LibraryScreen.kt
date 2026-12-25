@@ -227,7 +227,8 @@ fun LibraryScreen(
                 modifier = Modifier.padding(horizontal = 40.dp),
             )
             GlassAction(stringResource(R.string.retry), backdrop, onRetry)
-            GlassAction(stringResource(R.string.log_out), backdrop, onLogOut)
+            val out = dev.lelonio.square.ui.tv.tvSure(stringResource(R.string.log_out), onLogOut)
+            GlassAction(out.label, backdrop, out.press)
         }
 
         is MainViewModel.UiState.Ready -> {

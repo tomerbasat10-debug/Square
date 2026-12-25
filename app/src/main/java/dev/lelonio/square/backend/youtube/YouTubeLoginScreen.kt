@@ -31,6 +31,7 @@ import com.adamglin.phosphoricons.fill.LockSimple
 import com.adamglin.phosphoricons.regular.ShieldCheck
 import com.adamglin.phosphoricons.regular.X
 import dev.lelonio.square.R
+import dev.lelonio.square.ui.tv.Tv
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -191,7 +192,9 @@ fun YouTubeLoginScreen(account: YouTubeAccount, onDone: () -> Unit) {
                 .padding(start = 16.dp, end = 20.dp, top = 8.dp, bottom = 12.dp),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
         ) {
-            Box(
+            // Not on a television: the arrows are the page's and never came out
+            // to it, and leaving is what Back is for.
+            if (!Tv.active) Box(
                 Modifier
                     .size(44.dp)
                     .clip(CircleShape)
@@ -209,7 +212,7 @@ fun YouTubeLoginScreen(account: YouTubeAccount, onDone: () -> Unit) {
                     modifier = Modifier.size(20.dp),
                 )
             }
-            androidx.compose.foundation.layout.Column(Modifier.padding(start = 14.dp)) {
+            androidx.compose.foundation.layout.Column(Modifier.padding(start = if (Tv.active) 8.dp else 14.dp)) {
                 Text(
                     stringResource(R.string.youtube_sign_in),
                     style = MaterialTheme.typography.titleMedium,
@@ -231,6 +234,15 @@ fun YouTubeLoginScreen(account: YouTubeAccount, onDone: () -> Unit) {
                         modifier = Modifier.padding(start = 4.dp),
                     )
                 }
+            }
+            if (Tv.active) {
+                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                Text(
+                    stringResource(R.string.tv_type_on_phone),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ink.copy(alpha = 0.8f),
+                    modifier = Modifier.padding(start = 24.dp),
+                )
             }
         }
 

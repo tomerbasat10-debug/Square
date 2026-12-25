@@ -2,6 +2,7 @@
 
 package dev.lelonio.square.ui.settings
 
+import dev.lelonio.square.ui.tv.tvTurns
 import dev.lelonio.square.ui.tv.Tv
 import dev.lelonio.square.ui.tv.tvFocus
 import dev.lelonio.square.ui.tv.tvFirst
@@ -327,7 +328,7 @@ fun SettingsScreen(
                 backdrop = backdrop,
                 modifier = Modifier.arrives("button"),
             ) {
-                Icon(PhosphorIcons.Regular.ArrowLeft, contentDescription = stringResource(R.string.back))
+                Icon(PhosphorIcons.Regular.ArrowLeft, contentDescription = stringResource(R.string.back), modifier = Modifier.tvTurns())
             }
             Text(
                 stringResource(shown?.title ?: R.string.settings),
@@ -449,7 +450,10 @@ fun SettingsScreen(
 
         if (shown == SettingsPage.Account && showSpotify) groupHeading(Group.SETUP, open = "setup" in openGroups) { toggleGroup("setup") }
 
-        if (shown == SettingsPage.Account && showSpotify && "setup" in openGroups) groupItem("webapi", Group.SETUP) {
+        // Connecting it takes a browser and an address typed in one; a television has neither.
+        if (shown == SettingsPage.Account && showSpotify && "setup" in openGroups &&
+            (webApi.connected || !dev.lelonio.square.ui.tv.Tv.active)
+        ) groupItem("webapi", Group.SETUP) {
             Section(stringResource(R.string.web_api)) {
                 if (webApi.connected) {
                     InfoRow(stringResource(R.string.application), stringResource(R.string.connected))
@@ -1173,7 +1177,8 @@ fun SettingsScreen(
         if (ready != null && shown == SettingsPage.Account && showSpotify) {
             item("logout") {
                 Section(null) {
-                    ActionRow(stringResource(R.string.log_out), destructive = true, onClick = onLogOut)
+                    val out = dev.lelonio.square.ui.tv.tvSure(stringResource(R.string.log_out), onLogOut)
+                    ActionRow(out.label, destructive = true, onClick = out.press)
                 }
             }
         }
@@ -1371,7 +1376,7 @@ private fun SettingsIndex(
                 PhosphorIcons.Regular.CaretRight,
                 contentDescription = null,
                 tint = InkDim,
-                modifier = Modifier.arrives("chip").size(18.dp),
+                modifier = Modifier.arrives("chip").tvTurns().size(18.dp),
             )
         }
         }
@@ -1623,7 +1628,7 @@ private fun PageRow(title: String, summary: String, onClick: () -> Unit) {
             PhosphorIcons.Regular.CaretRight,
             contentDescription = null,
             tint = InkDim,
-            modifier = Modifier.size(18.dp),
+            modifier = Modifier.tvTurns().size(18.dp),
         )
     }
 }
@@ -1851,10 +1856,7 @@ private fun YouTubeAccountSection(onSignIn: () -> Unit, onChannelChange: () -> U
                 }
             }
             RowDivider()
-            ChoiceRow(
-                label = stringResource(R.string.youtube_sign_out),
-                selected = false,
-            ) {
+            val out = dev.lelonio.square.ui.tv.tvSure(stringResource(R.string.youtube_sign_out)) {
                 scope.launch {
                     app.youtubeBackend.logOut()
                     // Or the next start opens on the library just signed out of.
@@ -1862,6 +1864,7 @@ private fun YouTubeAccountSection(onSignIn: () -> Unit, onChannelChange: () -> U
                     app.graph.home.forget()
                 }
             }
+            ChoiceRow(label = out.label, selected = false, onClick = out.press)
         }
     }
 }

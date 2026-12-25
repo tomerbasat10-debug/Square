@@ -26,6 +26,7 @@ import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Fill
 import com.adamglin.phosphoricons.fill.YoutubeLogo
 import dev.lelonio.square.R
+import dev.lelonio.square.ui.tv.Tv
 import dev.lelonio.square.ui.glass.pressable
 import dev.lelonio.square.ui.theme.Ink
 import dev.lelonio.square.ui.theme.lightPage
@@ -81,7 +82,9 @@ fun SignInHint(onSignIn: () -> Unit, modifier: Modifier = Modifier) {
         Box(
             Modifier
                 .padding(top = 14.dp)
-                .align(Alignment.End)
+                // Under the text on a television: at the far end, down from the
+                // head of the page went past it.
+                .align(if (Tv.active) Alignment.Start else Alignment.End)
                 .pressable(onSignIn, pressedScale = 0.96f)
                 .height(38.dp)
                 .clip(CircleShape)

@@ -95,6 +95,21 @@ fun GlassProgressBar(
      * close to one lands on it.
      */
     marks: List<Long> = emptyList(),
+) = dev.lelonio.square.ui.tv.TvTransport {
+    Bar(positionMs, durationMs, onSeek, accentColor, trackColor, modifier, backdrop, onScrub, marks)
+}
+
+@Composable
+private fun Bar(
+    positionMs: State<Long>,
+    durationMs: Long,
+    onSeek: (Long) -> Unit,
+    accentColor: Color,
+    trackColor: Color,
+    modifier: Modifier,
+    backdrop: Backdrop?,
+    onScrub: (Long?) -> Unit,
+    marks: List<Long>,
 ) {
     val fractions = remember(marks, durationMs) {
         if (durationMs <= 0) emptyList()

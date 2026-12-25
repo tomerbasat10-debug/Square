@@ -403,7 +403,7 @@ object TvFocus {
  * can say no while it hands the focus on to one of its cards, and asking on
  * took it back from what the listener had opened since.
  */
-private suspend fun FocusRequester.takeWhenReady(tries: Int = 60, anywhere: Boolean = false) {
+internal suspend fun FocusRequester.takeWhenReady(tries: Int = 60, anywhere: Boolean = false) {
     val from = android.os.SystemClock.uptimeMillis()
     repeat(tries) {
         if (TvFocus.sidebarIsTheirs) return
@@ -803,8 +803,7 @@ fun TvTheme(ink: Color, content: @Composable () -> Unit) {
         androidx.compose.foundation.LocalIndication provides TvIndication,
         androidx.compose.material3.LocalRippleConfiguration provides ripple,
         androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides TvBringIntoView,
-        content = content,
-    )
+    ) { TvLinks(content) }
 }
 
 /** Round the whole app: knows whether anything in it has the focus. */
