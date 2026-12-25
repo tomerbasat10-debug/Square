@@ -42,6 +42,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -195,6 +196,10 @@ internal class TvFocusNode(
                 val by = if (placeable.width > WideRow.toPx()) 1f else 1f + (scale - 1f) * lit.value
                 scaleX = by
                 scaleY = by
+                // A card grows from its top. From its middle its top rose above
+                // its neighbours', and down went to one of them that a longer
+                // title had made taller, for being lower, and not to the next row.
+                if (placeable.height > TallCard.toPx()) transformOrigin = TransformOrigin(0.5f, 0f)
             }
         }
     }
@@ -235,6 +240,9 @@ internal class TvFocusNode(
 
 /** Wider than this it is a row, not a card or a button. */
 private val WideRow = 360.dp
+
+/** Taller than this it is a card, among others in a row, and not a button. */
+private val TallCard = 90.dp
 
 private val RingSpring = spring<Float>(dampingRatio = 0.8f, stiffness = Spring.StiffnessMedium)
 
@@ -360,6 +368,9 @@ object TvFocus {
 
     /** The player's play button, which the remote lands on as it opens. */
     val play = FocusRequester()
+
+    /** The words of the song playing; see [TvLines]. */
+    val words = FocusRequester()
 
     /** The player's way out, first of the buttons at its top. */
     val close = FocusRequester()
@@ -686,22 +697,38 @@ private val TvHeldInk = Color.White
 /**
  * Something moved up and down, among others beside it: OK takes hold of it, up
  * and down then move it a step, and OK, back or going on lets it go. Left to up
- * and down alone, nobody could walk past it.
+ * and down alone, nobody could walk past it. With [onCancel], back is that
+ * instead of letting go.
  */
 @Composable
-fun Modifier.tvDial(onStep: (Int) -> Unit, onHold: (Boolean) -> Unit): Modifier {
+fun Modifier.tvDial(
+    onStep: (Int) -> Unit,
+    onHold: (Boolean) -> Unit,
+    shape: Shape = RoundedCornerShape(18.dp),
+    onCancel: (() -> Unit)? = null,
+): Modifier {
     if (!Tv.active) return this
     var held by remember { mutableStateOf(false) }
     val step by rememberUpdatedState(onStep)
     val hold by rememberUpdatedState(onHold)
+    val cancel by rememberUpdatedState(onCancel)
     fun set(to: Boolean) {
         if (held == to) return
         held = to
         hold(to)
     }
+    // Not as a key: Android hands back to whoever asked for it last, past
+    // whatever has the focus, and the player had asked before this. Asked for
+    // only while held, and so always the last.
+    if (held) {
+        androidx.activity.compose.BackHandler {
+            val undo = cancel
+            if (undo == null) set(false) else { held = false; undo() }
+        }
+    }
     return this
-        .background(TvHeldInk.copy(alpha = if (held) 0.18f else 0f), RoundedCornerShape(18.dp))
-        .tvFocus(RoundedCornerShape(18.dp), scale = 1f)
+        .background(TvHeldInk.copy(alpha = if (held) 0.18f else 0f), shape)
+        .tvFocus(shape, scale = 1f)
         .onFocusChanged { if (!it.isFocused) set(false) }
         .onKeyEvent { event ->
             val down = event.type == KeyEventType.KeyDown
@@ -714,8 +741,6 @@ fun Modifier.tvDial(onStep: (Int) -> Unit, onHold: (Boolean) -> Unit): Modifier 
                     if (held && down) step(if (event.key == Key.DirectionUp) 1 else -1)
                     held
                 }
-                // Let go as the key comes up, or the page would be left on it.
-                Key.Back -> held.also { if (it && !down) set(false) }
                 else -> false
             }
         }

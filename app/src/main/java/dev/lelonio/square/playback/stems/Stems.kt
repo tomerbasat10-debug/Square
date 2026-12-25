@@ -59,6 +59,22 @@ object Stems {
     private val _choice = kotlinx.coroutines.flow.MutableStateFlow(Choice.QUALITY)
     val choice: kotlinx.coroutines.flow.StateFlow<Choice> = _choice
 
+    /**
+     * The models this device can carry. The better one's six pieces take the
+     * better part of a gigabyte on the GPU: on a television box with two, the
+     * system closed what it could and then Square itself, in the middle of the
+     * song. A box that small is offered the light one alone.
+     */
+    var offered: List<Choice> = Choice.entries
+        private set
+
+    private fun offered(context: Context): List<Choice> {
+        if (!dev.lelonio.square.ui.tv.Tv.active) return Choice.entries
+        val memory = android.app.ActivityManager.MemoryInfo()
+        context.getSystemService(android.app.ActivityManager::class.java)?.getMemoryInfo(memory)
+        return if (memory.totalMem < ROOM_FOR_QUALITY) listOf(Choice.LIGHT) else Choice.entries
+    }
+
     @Volatile private var appContext: Context? = null
     /** The model loaded, and which it is. */
     @Volatile private var loaded: Pair<Choice, VocalNet>? = null
@@ -69,7 +85,8 @@ object Stems {
         val app = context.applicationContext
         appContext = app
         val saved = prefs(app).getString(KEY_CHOICE, null)
-        _choice.value = Choice.entries.firstOrNull { it.name == saved } ?: Choice.QUALITY
+        offered = offered(app)
+        _choice.value = offered.firstOrNull { it.name == saved } ?: offered.first()
         // Not loaded here: seconds of processor and the GPU, on every start,
         // for an effect most starts never use. See [ready] and [want].
     }
@@ -81,6 +98,28 @@ object Stems {
     fun ready() {
         val context = appContext ?: return
         if (file(context, _choice.value).length() == _choice.value.size) want()
+        rest()
+    }
+
+    /**
+     * Nothing asked of the model any more: on a box with little memory it is
+     * let go, once it has stayed that way a while, rather than kept for the
+     * next time at the cost of everything else running there.
+     */
+    fun rest() {
+        if (offered.size > 1) return
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
+        main.postDelayed({
+            if (dev.lelonio.square.playback.AudioEffects.vocalAmount() == 0f) {
+                val old = synchronized(lock) { loaded.also { loaded = null } }
+                if (old != null) {
+                    _state.value = State.ABSENT
+                    android.util.Log.i(TAG, "model let go")
+                    // As in [choose]: once whatever used it has let go too.
+                    main.postDelayed({ old.second.close() }, 10_000L)
+                }
+            }
+        }, REST_MS)
     }
 
     private fun prefs(context: Context) = context.getSharedPreferences("stems", Context.MODE_PRIVATE)
@@ -88,7 +127,7 @@ object Stems {
     /** Another model chosen: the one in use let go, this one fetched when next wanted. */
     fun choose(choice: Choice) {
         val context = appContext ?: return
-        if (choice == _choice.value) return
+        if (choice == _choice.value || choice !in offered) return
         prefs(context).edit().putString(KEY_CHOICE, choice.name).apply()
         _choice.value = choice
         val old = synchronized(lock) { loaded.also { loaded = null } }
@@ -194,4 +233,7 @@ object Stems {
     internal fun separator(): StemSeparator? = current()?.let { StemSeparator(it) }
 
     private const val KEY_CHOICE = "model"
+    private const val REST_MS = 20_000L
+    /** Three gigabytes; what is sold as three reports a little less. */
+    private const val ROOM_FOR_QUALITY = 3L * 1024 * 1024 * 1024
 }

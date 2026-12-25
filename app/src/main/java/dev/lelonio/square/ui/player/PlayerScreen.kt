@@ -1,5 +1,8 @@
 package dev.lelonio.square.ui.player
 
+import androidx.compose.foundation.layout.BoxScope
+import dev.lelonio.square.ui.tv.Tv
+import dev.lelonio.square.ui.tv.tvToWords
 import dev.lelonio.square.ui.components.GlassChoiceMenu
 import dev.lelonio.square.ui.components.copyFrame
 import dev.lelonio.square.ui.tv.tvFocus
@@ -2163,6 +2166,11 @@ fun PlayerScreen(
                                     onToggleShuffle = onToggleShuffle,
                                     onCycleRepeat = onCycleRepeat,
                                     onCover = { panel = PlayerPanel.LYRICS },
+                                    onOpenArtist = { uri, name ->
+                                        onCollapse()
+                                        onOpenUri(uri, name)
+                                    },
+                                    onOpenAlbum = onOpenAlbum,
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxWidth(),
@@ -3455,6 +3463,16 @@ private fun LyricsStage(
         lyricsDirection(lyrics?.lines.orEmpty(), appDirection)
     }
 
+    // On a television the words' buttons stand where the lines end: in an app
+    // laid out from the right they were over the beginning of every English one.
+    val turned = Tv.active && songDirection != appDirection
+    fun BoxScope.beside(out: Dp, up: Dp): Modifier =
+        if (turned) {
+            Modifier.align(Alignment.BottomStart).padding(start = out, bottom = up)
+        } else {
+            Modifier.align(Alignment.BottomEnd).padding(end = out, bottom = up)
+        }
+
     val gear = remember { FocusRequester() }
     dev.lelonio.square.ui.tv.TvReturn(gear, there = !optionsOpen)
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -3566,16 +3584,14 @@ private fun LyricsStage(
                 // At the top of the column the translation and the karaoke
                 // stand in, above them. With no words there is no
                 // translation to sit above, so it takes that place instead.
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(
-                        end = 6.dp,
-                        bottom = when {
-                            lyrics == null -> 56.dp
-                            canRomanize -> 156.dp
-                            else -> 106.dp
-                        },
-                    )
+                modifier = beside(
+                    6.dp,
+                    when {
+                        lyrics == null -> 56.dp
+                        canRomanize -> 156.dp
+                        else -> 106.dp
+                    },
+                )
                     .focusRequester(gear),
             )
         }
@@ -3593,12 +3609,10 @@ private fun LyricsStage(
                 busy = translating,
                 onChange = { translated = it },
                 backdrop = backdrop,
-                modifier = Modifier
-                    // Above the karaoke dial, in the same column: the two are
-                    // the panel's controls, and a second one loose on the other
-                    // side would read as belonging to something else.
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 6.dp, bottom = 56.dp),
+                // Above the karaoke dial, in the same column: the two are
+                // the panel's controls, and a second one loose on the other
+                // side would read as belonging to something else.
+                modifier = beside(6.dp, 56.dp),
             )
         }
 
@@ -3614,9 +3628,7 @@ private fun LyricsStage(
                 iconOn = com.adamglin.PhosphorIcons.Fill.TextAa,
                 iconOff = com.adamglin.PhosphorIcons.Regular.TextAa,
                 description = stringResource(R.string.pronunciation),
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 6.dp, bottom = 106.dp),
+                modifier = beside(6.dp, 106.dp),
             )
         }
 
@@ -3628,12 +3640,10 @@ private fun LyricsStage(
             onChange = dev.lelonio.square.playback.AudioEffects::setKaraoke,
             backdrop = backdrop,
             expandSignal = expandSignal,
-            modifier = Modifier
-                // Low on the right, just above the transport — where Apple puts
-                // it, and out of the way of the line being sung, which sits in
-                // the middle of the panel.
-                .align(Alignment.BottomEnd)
-                .padding(end = 6.dp, bottom = 6.dp),
+            // Low on the right, just above the transport — where Apple puts
+            // it, and out of the way of the line being sung, which sits in
+            // the middle of the panel.
+            modifier = beside(6.dp, 6.dp),
         ) }
 
         // The karaoke turned round, beside it: the singing alone. The same
@@ -3648,18 +3658,16 @@ private fun LyricsStage(
             iconOn = com.adamglin.PhosphorIcons.Fill.UserSound,
             iconOff = com.adamglin.PhosphorIcons.Regular.UserSound,
             description = stringResource(R.string.acapella),
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 56.dp, bottom = 6.dp),
+            modifier = beside(56.dp, 6.dp),
         ) }
 
         // While the voice model is on its way, said so above the two dials:
         // until it is here they change nothing.
         if (!sdkPlayback && !optionsOpen && (karaoke > 0f || acapella > 0f)) {
             VocalsNotice(
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 6.dp, bottom = 56.dp),
+                // On a television on from the two dials instead: above them
+                // stands the translation, which the remote goes through.
+                modifier = if (dev.lelonio.square.ui.tv.Tv.active) beside(108.dp, 14.dp) else beside(6.dp, 56.dp),
             )
         }
     }
@@ -3747,10 +3755,12 @@ private fun SongCard(
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
     onCover: () -> Unit,
+    onOpenArtist: (uri: String, name: String) -> Unit,
+    onOpenAlbum: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier.padding(vertical = 12.dp),
+        modifier.tvToWords().padding(vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -3845,9 +3855,23 @@ private fun SongCard(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 6.dp),
+            modifier = Modifier
+                .padding(top = 6.dp)
+                .then(
+                    if (Tv.active && onOpenAlbum != null) {
+                        Modifier
+                            .tvFocus(RoundedCornerShape(50), scale = 1f)
+                            .clickable(interactionSource = null, indication = null, onClick = onOpenAlbum)
+                            .padding(horizontal = 12.dp, vertical = 2.dp)
+                    } else {
+                        Modifier
+                    },
+                ),
         )
-        Text(
+        val artists = state.artists.ifEmpty {
+            listOf(dev.lelonio.square.data.CatalogArtist(name = state.artist, uri = state.artistUri))
+        }
+        if (Tv.active && artists.any { it.uri != null }) ArtistNames(artists, onOpen = onOpenArtist) else Text(
             state.artist,
             style = MaterialTheme.typography.bodyMedium,
             color = GlassInkDim,

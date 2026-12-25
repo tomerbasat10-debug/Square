@@ -1,5 +1,8 @@
 package dev.lelonio.square.ui.player
 
+import dev.lelonio.square.ui.tv.Tv
+import dev.lelonio.square.ui.tv.tvFocus
+import androidx.compose.foundation.clickable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -79,6 +82,15 @@ fun TranslationToggle(
     Box(
         modifier
             .size(SIZE)
+            .then(
+                if (!Tv.active) {
+                    Modifier
+                } else {
+                    Modifier
+                        .tvFocus(ContinuousCapsule(), scale = 1f)
+                        .clickable(interactionSource = null, indication = null) { change(!state) }
+                },
+            )
             .graphicsLayer {
                 scaleX = grip
                 scaleY = grip

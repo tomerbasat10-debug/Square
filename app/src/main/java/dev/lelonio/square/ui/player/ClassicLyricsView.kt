@@ -1,5 +1,10 @@
 package dev.lelonio.square.ui.player
 
+import dev.lelonio.square.ui.tv.TvLines
+import dev.lelonio.square.ui.tv.TvLinesHint
+import dev.lelonio.square.ui.tv.TvLinesStop
+import dev.lelonio.square.ui.tv.tvLineRing
+import dev.lelonio.square.ui.tv.tvSkips
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -73,7 +78,10 @@ fun ClassicLyricsView(
         }
     }
 
-    LaunchedEffect(activeLine) {
+    val remote = remember(lyrics) { TvLines() }
+    LaunchedEffect(activeLine, remote.at) {
+        // The line the remote has chosen, before the one being sung.
+        val activeLine = remote.at ?: activeLine
         if (activeLine < 0) return@LaunchedEffect
         val layout = listState.layoutInfo
         val viewport = layout.viewportSize.height
@@ -89,11 +97,12 @@ fun ClassicLyricsView(
         }
     }
 
+    androidx.compose.foundation.layout.Box(modifier.fillMaxSize()) {
     LazyColumn(
         state = listState,
         verticalArrangement = Arrangement.spacedBy(18.dp),
         contentPadding = PaddingValues(vertical = 48.dp),
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
             .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
             .drawWithContent {
@@ -110,7 +119,7 @@ fun ClassicLyricsView(
             },
     ) {
         itemsIndexed(lyrics.lines) { index, line ->
-            val sung = !lyrics.synced || index == activeLine
+            val sung = !lyrics.synced || index == activeLine || index == remote.at
             val ink by animateColorAsState(
                 targetValue = if (sung) GlassInk else GlassInk.copy(alpha = 0.38f),
                 animationSpec = tween(300),
@@ -119,6 +128,8 @@ fun ClassicLyricsView(
             Column(
                 Modifier
                     .fillMaxWidth()
+                    .tvLineRing(remote.rings(index, activeLine.coerceAtLeast(0)))
+                    .tvSkips()
                     .clickable(enabled = line.startTimeMs != null) { line.startTimeMs?.let(onSeek) }
                     .padding(horizontal = 24.dp, vertical = 2.dp),
             ) {
@@ -153,6 +164,15 @@ fun ClassicLyricsView(
                 }
             }
         }
+    }
+        TvLinesStop(
+            lines = remote,
+            count = lyrics.lines.size,
+            now = { if (lyrics.synced) activeLine.coerceAtLeast(0) else listState.firstVisibleItemIndex },
+            stops = { lyrics.lines[it].text.isNotBlank() },
+            onPick = { at -> lyrics.lines[at].startTimeMs?.takeIf { lyrics.synced }?.let(onSeek) },
+        )
+        TvLinesHint(remote, lyrics.synced)
     }
 }
 

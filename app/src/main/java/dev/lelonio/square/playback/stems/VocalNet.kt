@@ -83,12 +83,13 @@ internal class MdxNet(private val model: VocalModel) : VocalNet {
 internal class SpleeterNet private constructor(
     private val voice: CompiledModel,
     private val band: CompiledModel,
+    override val context: Int,
 ) : VocalNet {
     override val nFft = 4096
     override val hop = 1024
     override val bins = 2048
-    override val core = 96
-    override val context = 16
+    /** What the block the models take leaves between the frames only heard. */
+    override val core = BLOCK - 2 * context
 
     private val voiceIn = voice.createInputBuffers()
     private val voiceOut = voice.createOutputBuffers()
@@ -156,16 +157,24 @@ internal class SpleeterNet private constructor(
         /** Those whose mask goes on above them. */
         private const val TOP_BINS = 128
         private const val THREADS = 2
+        /** The frames both models were converted for. */
+        private const val BLOCK = 128
 
         /** The two models as [VocalModel.unpack] left them: part0 the voice, part1 the rest. */
         fun open(dir: File): SpleeterNet {
+            // A television box's processor is slower and has nothing else to do:
+            // on two of its cores three seconds went into each two of music.
+            // All four, and a shorter overlap, bring it to well under the
+            // music's own time.
+            val box = dev.lelonio.square.ui.tv.Tv.active
+            val threads = if (box) Runtime.getRuntime().availableProcessors().coerceIn(THREADS, 4) else THREADS
             fun load(index: Int) = CompiledModel.create(
                 File(dir, "part$index.tflite").absolutePath,
                 CompiledModel.Options(Accelerator.CPU).apply {
-                    cpuOptions = CompiledModel.CpuOptions(numThreads = THREADS)
+                    cpuOptions = CompiledModel.CpuOptions(numThreads = threads)
                 },
             )
-            return SpleeterNet(load(0), load(1))
+            return SpleeterNet(load(0), load(1), context = if (box) 8 else 16)
         }
     }
 }

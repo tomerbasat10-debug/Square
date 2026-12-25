@@ -73,6 +73,7 @@ object AudioEffects {
         if (wanted > 0f && _acapella.value > 0f) setAcapella(0f)
         prefs?.edit()?.putFloat(KEY_KARAOKE, wanted)?.commit()
         if (wanted > 0f) dev.lelonio.square.playback.stems.Stems.want()
+        else dev.lelonio.square.playback.stems.Stems.rest()
     }
 
     private val _acapella = MutableStateFlow(0f)
@@ -92,6 +93,7 @@ object AudioEffects {
         if (wanted > 0f && _karaoke.value > 0f) setKaraoke(0f)
         prefs?.edit()?.putFloat(KEY_ACAPELLA, wanted)?.commit()
         if (wanted > 0f) dev.lelonio.square.playback.stems.Stems.want()
+        else dev.lelonio.square.playback.stems.Stems.rest()
     }
 
     /**

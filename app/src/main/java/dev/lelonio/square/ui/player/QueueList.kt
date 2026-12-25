@@ -1,5 +1,7 @@
 package dev.lelonio.square.ui.player
 
+import androidx.compose.foundation.gestures.animateScrollBy
+import dev.lelonio.square.ui.tv.tvDial
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.ui.focus.FocusRequester
@@ -66,6 +68,7 @@ import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Bold
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.bold.Check
+import com.adamglin.phosphoricons.regular.ArrowsDownUp
 import com.adamglin.phosphoricons.regular.DotsSixVertical
 import com.adamglin.phosphoricons.regular.Sparkle
 import com.adamglin.phosphoricons.regular.Trash
@@ -136,6 +139,8 @@ internal fun QueueList(queue: List<QueueEntry>, actions: QueueActions) {
         )
     }
     var dragging by remember { mutableStateOf<String?>(null) }
+    // Carried by the remote: the track, and the list as it was before.
+    var carried by remember(queue) { mutableStateOf<Pair<String, List<Pair<String, QueueEntry>>>?>(null) }
     var selected by remember(queue) { mutableStateOf(emptySet<String>()) }
     val selecting = selected.isNotEmpty()
     val haptics = LocalHapticFeedback.current
@@ -166,6 +171,18 @@ internal fun QueueList(queue: List<QueueEntry>, actions: QueueActions) {
         // history are not places a track can be dropped.
         if (fromAt < 0 || toAt < 0) return@rememberReorderableLazyListState
         upcoming = upcoming.toMutableList().apply { add(toAt, removeAt(fromAt)) }
+    }
+
+    // A track carried by the remote is kept in sight, with room ahead of it.
+    LaunchedEffect(carried?.first, upcoming) {
+        val key = carried?.first ?: return@LaunchedEffect
+        androidx.compose.runtime.withFrameNanos { }
+        val layout = listState.layoutInfo
+        val row = layout.visibleItemsInfo.find { it.key == key } ?: return@LaunchedEffect
+        val room = row.size * 1.5f
+        val over = row.offset + row.size + room - layout.viewportEndOffset
+        val under = layout.viewportStartOffset + room - row.offset
+        if (over > 0) listState.animateScrollBy(over) else if (under > 0) listState.animateScrollBy(-under)
     }
 
     // Where the upcoming tracks begin in the player's own order.
@@ -228,7 +245,8 @@ internal fun QueueList(queue: List<QueueEntry>, actions: QueueActions) {
                     }
                 }
                 item(key = key) {
-                    ReorderableItem(reorder, key = key) { isDragging ->
+                    ReorderableItem(reorder, key = key) { isDragged ->
+                        val isDragging = isDragged || carried?.first == key
                         // Lifted on a tinted card of its own: a shadow under a
                         // see-through row drew a dark box behind its text.
                         val lift by animateFloatAsState(if (isDragging) 1f else 0f, label = "queue lift")
@@ -256,6 +274,42 @@ internal fun QueueList(queue: List<QueueEntry>, actions: QueueActions) {
                                 onToggle = { selected = if (key in selected) selected - key else selected + key },
                                 trailing = {
                                     if (Tv.active && actions.editable && !selecting) {
+                                        // Its handle: OK picks it up, up and down
+                                        // carry it, OK puts it down.
+                                        Icon(
+                                            PhosphorIcons.Regular.ArrowsDownUp,
+                                            contentDescription = stringResource(R.string.queue_move),
+                                            tint = if (isDragging) GlassInk else GlassInkDim,
+                                            modifier = Modifier
+                                                .tvDial(
+                                                    shape = CircleShape,
+                                                    onStep = { up ->
+                                                        val from = upcoming.indexOfFirst { it.first == key }
+                                                        val to = from - up
+                                                        if (from >= 0 && to in upcoming.indices) {
+                                                            upcoming = upcoming.toMutableList().apply { add(to, removeAt(from)) }
+                                                        }
+                                                    },
+                                                    onHold = { held ->
+                                                        if (held) {
+                                                            carried = key to upcoming
+                                                        } else {
+                                                            val before = carried?.second?.indexOfFirst { it.first == key } ?: -1
+                                                            val now = upcoming.indexOfFirst { it.first == key }
+                                                            carried = null
+                                                            if (before >= 0 && now >= 0 && now != before) {
+                                                                actions.onMove(entry.index, firstUpcomingIndex + now)
+                                                            }
+                                                        }
+                                                    },
+                                                    onCancel = {
+                                                        carried?.let { upcoming = it.second }
+                                                        carried = null
+                                                    },
+                                                )
+                                                .padding(10.dp)
+                                                .size(20.dp),
+                                        )
                                         // Swiping a row away, for the remote.
                                         Icon(
                                             PhosphorIcons.Regular.X,

@@ -2047,7 +2047,7 @@ private fun NormalisationSection() {
 private fun SeparationSection() {
     val chosen by dev.lelonio.square.playback.stems.Stems.choice.collectAsStateWithLifecycle()
     Section(stringResource(R.string.separation)) {
-        dev.lelonio.square.playback.stems.Stems.Choice.entries.forEachIndexed { index, choice ->
+        dev.lelonio.square.playback.stems.Stems.offered.forEachIndexed { index, choice ->
             if (index > 0) RowDivider()
             ChoiceRow(
                 label = stringResource(

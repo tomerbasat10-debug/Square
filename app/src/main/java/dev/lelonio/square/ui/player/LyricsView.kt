@@ -12,6 +12,11 @@
  */
 package dev.lelonio.square.ui.player
 
+import dev.lelonio.square.ui.tv.Tv
+import dev.lelonio.square.ui.tv.TvLines
+import dev.lelonio.square.ui.tv.TvLinesHint
+import dev.lelonio.square.ui.tv.TvLinesStop
+import dev.lelonio.square.ui.tv.tvLineRing
 import android.graphics.BlurMaskFilter
 import android.graphics.RenderEffect
 import android.graphics.Shader
@@ -535,6 +540,7 @@ fun LyricsView(
     val lines = remember(lyrics) { prepareAnimatedLines(lyrics) }
     val listState = remember(lyrics) { LazyListState() }
     var autoScrollPaused by remember(lyrics) { mutableStateOf(false) }
+    val remote = remember(lyrics) { TvLines() }
 
     LaunchedEffect(listState) {
         listState.interactionSource.interactions.collect { interaction ->
@@ -581,9 +587,23 @@ fun LyricsView(
         }
     }
 
+    // The line the remote has chosen, kept where the sung one stands.
+    LaunchedEffect(remote.at) {
+        val at = remote.at ?: return@LaunchedEffect
+        val index = if (hasIntro) at + 1 else at
+        val stand = (listState.layoutInfo.viewportSize.height * 0.22f).toInt()
+        val shown = listState.layoutInfo.visibleItemsInfo.find { it.index == index }
+        if (shown == null) {
+            listState.animateScrollToItem(index, -stand)
+        } else {
+            listState.animateScrollBy((shown.offset - stand).toFloat(), tween(280, easing = AppleSmooth))
+        }
+    }
+
     // Automatic smooth scrolling to the 22% focal point with AppleSmooth 1000ms curve
-    LaunchedEffect(targetIndex, autoScrollPaused, lyrics) {
-        if (!lyrics.synced || autoScrollPaused) return@LaunchedEffect
+    val held = remote.at != null
+    LaunchedEffect(targetIndex, autoScrollPaused, held, lyrics) {
+        if (!lyrics.synced || autoScrollPaused || held) return@LaunchedEffect
         val totalCount = if (hasIntro) lines.size + 1 else lines.size
         if (targetIndex !in 0 until totalCount) return@LaunchedEffect
 
@@ -675,6 +695,9 @@ fun LyricsView(
                     }
 
                     val nextLine = lines.getOrNull(index + 1)
+                    val ringed by remember(remote, index, activeLyricIndexState) {
+                        derivedStateOf { remote.rings(index, activeLyricIndexState.value.coerceAtLeast(0)) }
+                    }
 
                     Column(
                         modifier = Modifier
@@ -696,6 +719,8 @@ fun LyricsView(
                                 onSeek(targetTimeMs)
                             },
                             onLineHold = onShareLine,
+                            chosen = ringed && remote.at != null,
+                            modifier = Modifier.tvLineRing(ringed),
                         )
 
                         // Instrumental interlude dots whenever there is a >= 7s gap to the next line
@@ -730,6 +755,17 @@ fun LyricsView(
                 }
             }
         }
+
+        TvLinesStop(
+            lines = remote,
+            count = lines.size,
+            now = {
+                if (lyrics.synced) activeLyricIndexState.value.coerceAtLeast(0) else listState.firstVisibleItemIndex
+            },
+            stops = { lines[it].text.isNotBlank() && lines[it].text.trim() != "♪" },
+            onPick = { at -> lines[at].takeIf { lyrics.synced && it.startTimeMs != null }?.let { onSeek(it.effectiveStartMs) } },
+        )
+        TvLinesHint(remote, lyrics.synced)
 
         // Recenter Floating Pill Button (appears when user manually drags the lyrics list)
         AnimatedVisibility(
@@ -1108,6 +1144,8 @@ private fun LyricLineItem(
     itemIndex: Int,
     onLineClick: (Long) -> Unit,
     onLineHold: ((String) -> Unit)? = null,
+    /** The remote is on it to play from it: read as clearly as the one being sung. */
+    chosen: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val visualSettings = LocalLyricVisualSettings.current
@@ -1116,12 +1154,12 @@ private fun LyricLineItem(
     val highlighted = isActive || unsynced
 
     val targetAlpha = when {
-        unsynced -> 1.0f
+        unsynced || chosen -> 1.0f
         isBg -> if (isActive) 0.60f else 0.30f
         else -> if (isActive) 1.0f else 0.35f
     }
     val targetScale = if (highlighted) 1.0f else 0.92f
-    val targetBlur = if (highlighted) 0f else visualSettings.inactiveBlur
+    val targetBlur = if (highlighted || chosen) 0f else visualSettings.inactiveBlur
 
     val animatedAlpha by animateFloatAsState(
         targetValue = targetAlpha,

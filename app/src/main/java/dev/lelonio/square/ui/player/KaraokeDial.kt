@@ -1,5 +1,6 @@
 package dev.lelonio.square.ui.player
 
+import dev.lelonio.square.ui.tv.tvDial
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -99,7 +100,7 @@ fun KaraokeDial(
     LaunchedEffect(open) { if (open) dev.lelonio.square.playback.stems.Stems.ready() }
 
     LaunchedEffect(open, lastTouch) {
-        if (!open) return@LaunchedEffect
+        if (!open || dragging) return@LaunchedEffect
         kotlinx.coroutines.delay(IDLE_MS)
         open = false
     }
@@ -143,6 +144,20 @@ fun KaraokeDial(
         modifier
             .width(CLOSED_SIZE)
             .height(height)
+            // Held by the remote it stays open, as it does under a finger.
+            .tvDial(
+                onStep = { up ->
+                    val level = (Math.round(latest.value * 10) + up).coerceIn(0, 10) / 10f
+                    change(level)
+                    lastTouch = System.currentTimeMillis()
+                },
+                onHold = { held ->
+                    open = held
+                    openNow.value = held
+                    dragging = held
+                },
+                shape = ContinuousCapsule(),
+            )
             .graphicsLayer {
                 scaleX = grip
                 scaleY = grip
