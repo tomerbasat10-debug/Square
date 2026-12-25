@@ -60,7 +60,8 @@ object SpotifyCreate {
 
     /** The contributor token on a playlist link (`?pt=`), with the playlist it is for. */
     fun contributorInviteIn(uri: android.net.Uri?): Pair<String, String>? {
-        val token = uri?.getQueryParameter("pt")?.takeIf { it.isNotEmpty() } ?: return null
+        // A `spotify:` link has no query, and asking it for one throws.
+        val token = uri?.takeIf { it.isHierarchical }?.getQueryParameter("pt")?.takeIf { it.isNotEmpty() } ?: return null
         val playlist = SpotifyLink.parse(uri)?.takeIf { it.startsWith("spotify:playlist:") } ?: return null
         return playlist to token
     }
