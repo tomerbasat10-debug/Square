@@ -31,18 +31,26 @@ fun rememberAudioOutput(): AudioOutput {
     val audio = remember(context) { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     var output by remember(audio) { mutableStateOf(currentOutput(audio)) }
     DisposableEffect(audio) {
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
+        // Now and twice more: a device is announced before the music is moved
+        // to it, and asked at once the answer is still the one it left; as in
+        // AudioRoute.
+        fun settle() {
+            main.removeCallbacksAndMessages(null)
+            output = currentOutput(audio)
+            main.postDelayed({ output = currentOutput(audio) }, 600)
+            main.postDelayed({ output = currentOutput(audio) }, 2_000)
+        }
         val callback = object : AudioDeviceCallback() {
-            override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) {
-                output = currentOutput(audio)
-            }
-
-            override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) {
-                output = currentOutput(audio)
-            }
+            override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) = settle()
+            override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) = settle()
         }
         // A null handler delivers on the main thread.
         audio.registerAudioDeviceCallback(callback, null)
-        onDispose { audio.unregisterAudioDeviceCallback(callback) }
+        onDispose {
+            audio.unregisterAudioDeviceCallback(callback)
+            main.removeCallbacksAndMessages(null)
+        }
     }
     return output
 }
