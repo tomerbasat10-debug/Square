@@ -3,8 +3,12 @@ package dev.lelonio.square.ui.player
 import dev.lelonio.square.ui.components.GlassChoiceMenu
 import dev.lelonio.square.ui.components.copyFrame
 import dev.lelonio.square.ui.tv.tvFocus
+import dev.lelonio.square.ui.tv.tvOnKey
+import dev.lelonio.square.ui.tv.tvSkips
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
@@ -1301,7 +1305,8 @@ fun PlayerScreen(
                             }
                         }
                         .systemBarsPadding()
-                        .padding(horizontal = 20.dp),
+                        // Some televisions cut the edges of the picture.
+                        .padding(horizontal = 20.dp, vertical = if (dev.lelonio.square.ui.tv.Tv.active) 14.dp else 0.dp),
                 ) {
                     // Across the top upright; at the top of the song's
                     // half on its side, where the video, devices and the way
@@ -2558,11 +2563,13 @@ private fun TopBar(
     Row(
         modifier
             .fillMaxWidth()
+            // Nothing above it: left to look for something, the remote was lost.
+            .tvOnKey(Key.DirectionUp) { true }
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         dev.lelonio.square.ui.glass.KeepGlass {
-            GlassButton(backdrop, onClick = onCollapse) {
+            GlassButton(backdrop, Modifier.focusRequester(dev.lelonio.square.ui.tv.TvFocus.close), onClick = onCollapse) {
                 Icon(PhosphorIcons.Regular.CaretDown, contentDescription = stringResource(R.string.close))
             }
         }
@@ -3128,10 +3135,11 @@ private fun RoundGlassButton(
 @Composable
 private fun GlassButton(
     backdrop: Backdrop,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    RoundGlassButton(backdrop = backdrop, size = 44.dp, onClick = onClick) { content() }
+    RoundGlassButton(backdrop = backdrop, size = 44.dp, modifier = modifier, onClick = onClick) { content() }
 }
 
 /** A control that opened the panel currently showing is coloured, not just lit. */
@@ -3414,6 +3422,8 @@ private fun LyricsStage(
         lyricsDirection(lyrics?.lines.orEmpty(), appDirection)
     }
 
+    val gear = remember { FocusRequester() }
+    dev.lelonio.square.ui.tv.TvReturn(gear, there = !optionsOpen)
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         when {
             optionsOpen && query != null -> LyricsOptionsPanel(
@@ -3532,7 +3542,8 @@ private fun LyricsStage(
                             canRomanize -> 156.dp
                             else -> 106.dp
                         },
-                    ),
+                    )
+                    .focusRequester(gear),
             )
         }
 
@@ -3716,6 +3727,8 @@ private fun SongCard(
                 .aspectRatio(1f)
                 .softShadow(RoundedCornerShape(18.dp), elevation = 20.dp)
                 .clip(RoundedCornerShape(18.dp))
+                // The buttons on it are what the remote is after.
+                .tvSkips()
                 .clickable(onClick = onCover),
         ) {
             dev.lelonio.square.ui.components.Artwork(
@@ -3742,7 +3755,12 @@ private fun SongCard(
             ) {
             val k = (maxWidth / CARD_CONTROLS_WIDTH).coerceAtMost(1f)
             Row(
-                Modifier.fillMaxWidth(),
+                Modifier
+                    .fillMaxWidth()
+                    // To the buttons over the cover, not to the lyrics' own beside it.
+                    .tvOnKey(Key.DirectionUp) {
+                        runCatching { dev.lelonio.square.ui.tv.TvFocus.close.requestFocus() }.getOrDefault(false)
+                    },
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically,
             ) {

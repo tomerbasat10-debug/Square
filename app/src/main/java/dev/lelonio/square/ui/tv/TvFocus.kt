@@ -66,12 +66,17 @@ import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.node.requireLayoutCoordinates
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.node.GlobalPositionAwareModifierNode
+import androidx.compose.ui.relocation.bringIntoView
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import dev.lelonio.square.ui.theme.LocalLightTheme
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -115,9 +120,11 @@ internal class TvFocusNode(
     DrawModifierNode,
     LayoutModifierNode,
     KeyInputModifierNode,
+    GlobalPositionAwareModifierNode,
     CompositionLocalConsumerModifierNode {
 
     private val lit = Animatable(0f)
+    private var follow: Job? = null
     var focused = false
         private set
 
@@ -151,6 +158,22 @@ internal class TvFocusNode(
         if (!isAttached) return
         if (focused) page?.now = this
         coroutineScope.launch { lit.animateTo(if (focused) 1f else 0f, RingSpring) }
+    }
+
+    /**
+     * Moved while the remote is on it, as a song is to the head of its row once
+     * played: the row stays where it was, so the card is gone after.
+     */
+    override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
+        if (!focused) return
+        follow?.cancel()
+        follow = coroutineScope.launch {
+            // Not while the row is still on its way.
+            delay(350)
+            val at = requireLayoutCoordinates().takeIf { focused && it.isAttached } ?: return@launch
+            val seen = at.boundsInRoot()
+            if (seen.width < at.size.width * 0.9f || seen.height < at.size.height * 0.9f) bringIntoView()
+        }
     }
 
     override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
@@ -321,14 +344,26 @@ object TvFocus {
     /** The player's play button, which the remote lands on as it opens. */
     val play = FocusRequester()
 
+    /** The player's way out, first of the buttons at its top. */
+    val close = FocusRequester()
+
     /** The sheets, menus and players holding the remote, the last one opened last. */
     internal val traps = mutableStateListOf<Any>()
 
     /** When the remote was last pressed; see MainActivity. */
     var pressedAt = 0L
 
+    /** Whether it was last pressed on something. */
+    var pressedOk = false
+
     /** Whether it was last pressed sideways, which is the only way into the sidebar. */
     var pressedSideways = false
+
+    /**
+     * The listener went to the sidebar, while a page was still arriving, and
+     * has chosen nothing there yet: no page takes the remote from it.
+     */
+    val sidebarIsTheirs: Boolean get() = inSidebar && !pressedOk
 
     val covered: Boolean get() = traps.isNotEmpty()
 }
@@ -343,6 +378,7 @@ object TvFocus {
 private suspend fun FocusRequester.takeWhenReady(tries: Int = 60, anywhere: Boolean = false) {
     val from = android.os.SystemClock.uptimeMillis()
     repeat(tries) {
+        if (TvFocus.sidebarIsTheirs) return
         if (TvFocus.held && TvFocus.pressedAt > from && (anywhere || TvFocus.inSidebar)) return
         if (runCatching { requestFocus() }.getOrDefault(false)) return
         delay(100)
@@ -357,6 +393,15 @@ fun TvReturn(spot: FocusRequester, there: Boolean) {
     LaunchedEffect(there) {
         if (!there) away = true else if (away) spot.takeWhenReady(tries = 10)
     }
+}
+
+/** Focus on arrival, for a panel that opens in the place of what opened it. */
+@Composable
+fun Modifier.tvArrives(): Modifier {
+    if (!Tv.active) return this
+    val spot = remember { FocusRequester() }
+    LaunchedEffect(spot) { spot.takeWhenReady(tries = 10) }
+    return focusRequester(spot)
 }
 
 /**
@@ -388,6 +433,7 @@ fun TvPage(
         // Its lists are filled as they are laid out: asked before that, the
         // card the listener left from is not there yet to be found again.
         repeat(4) { androidx.compose.runtime.withFrameNanos { } }
+        if (TvFocus.sidebarIsTheirs) return@LaunchedEffect
         // Sent back by the sidebar, and by now something on the page has taken
         // it: the search field, as it turns into one to type in.
         val sentBack = asked != TvFocus.pageAsked

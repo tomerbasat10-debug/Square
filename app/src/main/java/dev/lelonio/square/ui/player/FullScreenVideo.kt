@@ -151,7 +151,7 @@ fun FullScreenVideo(
                     true
                 },
             )
-            .tvTrap()
+            .tvTrap(first = dev.lelonio.square.ui.tv.TvFocus.play)
             // The picture itself has the remote only while nothing is over it.
             .then(if (tv) Modifier.focusProperties { canFocus = !showControls } else Modifier)
             .clickable(interactionSource = null, indication = null) {

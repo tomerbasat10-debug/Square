@@ -87,6 +87,10 @@ class MainActivity : ComponentActivity() {
         dev.lelonio.square.ui.perf.LastTouch.at = now
         if (event.action == android.view.KeyEvent.ACTION_DOWN) {
             dev.lelonio.square.ui.tv.TvFocus.pressedAt = now
+            dev.lelonio.square.ui.tv.TvFocus.pressedOk =
+                event.keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER ||
+                event.keyCode == android.view.KeyEvent.KEYCODE_ENTER ||
+                event.keyCode == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER
             dev.lelonio.square.ui.tv.TvFocus.pressedSideways =
                 event.keyCode == android.view.KeyEvent.KEYCODE_DPAD_LEFT ||
                 event.keyCode == android.view.KeyEvent.KEYCODE_DPAD_RIGHT

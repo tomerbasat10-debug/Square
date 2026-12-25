@@ -67,7 +67,12 @@ import dev.lelonio.square.ui.theme.Ink
  * covers half of a television.
  */
 @Composable
-fun TvSearchField(query: String, onQuery: (String) -> Unit, modifier: Modifier = Modifier) {
+fun TvSearchField(
+    query: String,
+    onQuery: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    placeholder: String = stringResource(R.string.search_placeholder),
+) {
     val context = LocalContext.current
     val keyboard = LocalSoftwareKeyboardController.current
     var typing by remember { mutableStateOf(false) }
@@ -117,7 +122,7 @@ fun TvSearchField(query: String, onQuery: (String) -> Unit, modifier: Modifier =
                     .clickable(remember { MutableInteractionSource() }, indication = null) { typing = true },
             ) {
                 Text(
-                    query.ifEmpty { stringResource(R.string.search_placeholder) },
+                    query.ifEmpty { placeholder },
                     style = MaterialTheme.typography.titleMedium,
                     color = Ink.copy(alpha = if (query.isEmpty()) 0.55f else 0.95f),
                     maxLines = 1,

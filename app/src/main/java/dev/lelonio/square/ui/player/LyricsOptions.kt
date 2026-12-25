@@ -1,5 +1,6 @@
 package dev.lelonio.square.ui.player
 
+import dev.lelonio.square.ui.tv.tvArrives
 import dev.lelonio.square.ui.tv.tvFocus
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -149,6 +150,7 @@ fun LyricsOptionsPanel(
                 contentDescription = stringResource(R.string.close),
                 tint = GlassInk,
                 modifier = Modifier
+                    .tvArrives()
                     .tvFocus(RoundedCornerShape(50), scale = 1f)
                     .clip(RoundedCornerShape(50))
                     .pressable(onDismiss, shape = RoundedCornerShape(50))
