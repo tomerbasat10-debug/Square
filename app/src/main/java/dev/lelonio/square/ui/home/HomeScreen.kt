@@ -1074,13 +1074,9 @@ private fun WrappedHero(background: dev.lelonio.square.data.SpotifyWrapped.Anima
                 style = androidx.compose.ui.text.TextStyle(
                     shadow = androidx.compose.ui.graphics.Shadow(Color.Black, blurRadius = 12f),
                     // Its own style, so the theme's direction is not in it.
-                    textDirection = if (dev.lelonio.square.ui.tv.Tv.active) {
-                        androidx.compose.ui.text.style.TextDirection.Content
-                    } else {
-                        androidx.compose.ui.text.style.TextDirection.Unspecified
-                    },
+                    textDirection = androidx.compose.ui.text.style.TextDirection.Content,
                 ),
-                textAlign = if (dev.lelonio.square.ui.tv.Tv.active) TextAlign.Center else null,
+                textAlign = TextAlign.Center,
                 fontSize = 14.sp,
                 modifier = Modifier.padding(top = 6.dp),
             )

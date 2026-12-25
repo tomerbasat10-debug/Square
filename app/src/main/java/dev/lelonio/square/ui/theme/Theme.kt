@@ -154,7 +154,7 @@ fun SquareTheme(
         }.collectAsState()
         MaterialTheme(
             colorScheme = scheme,
-            typography = dev.lelonio.square.ui.tv.tvTypography(if (systemFont) SystemTypography else SpotTypography),
+            typography = ownDirections(if (systemFont) SystemTypography else SpotTypography),
             content = { dev.lelonio.square.ui.tv.TvTheme(scheme.onSurface, content) },
         )
     }
