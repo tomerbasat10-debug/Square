@@ -823,7 +823,9 @@ fun PlayerScreen(
             // the picture behind the player upright is often another one — the
             // record's extended artwork — and beside the sleeve it read as two
             // different covers at once.
-            if (sideways) {
+            if (sideways && dev.lelonio.square.ui.tv.Tv.active) {
+                RoomOfSleeve(state.artworkUrl)
+            } else if (sideways) {
                 dev.lelonio.square.ui.components.Artwork(
                     url = state.artworkUrl,
                     title = state.title,
@@ -2333,6 +2335,37 @@ private fun VideoStage(
             .clip(RoundedCornerShape(18.dp)),
     )
 }
+
+/**
+ * The sleeve as the room behind the player on a television: blurred once as it
+ * is decoded, dimmed as it is drawn, and the only thing painted there. With the
+ * page and the app's own room left under it, a set-top box drew the lyrics at
+ * 28 frames a second; with this alone, at about 40, glass or no glass.
+ */
+@Composable
+private fun RoomOfSleeve(url: String?) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    AsyncImage(
+        model = remember(url) {
+            coil.request.ImageRequest.Builder(context)
+                .data(url?.let { dev.lelonio.square.ui.components.artSource(it) })
+                .size(192)
+                .allowHardware(false)
+                .transformations(SleeveBlur)
+                .crossfade(500)
+                .build()
+        },
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        // Dimmed as it is drawn, not by another sheet over it.
+        colorFilter = SleeveDim,
+        modifier = Modifier.fillMaxSize(),
+    )
+}
+
+private val SleeveDim = androidx.compose.ui.graphics.ColorFilter.tint(Color.Black.copy(alpha = 0.45f), BlendMode.SrcAtop)
+
+private val SleeveBlur = dev.lelonio.square.ui.components.BlurTransformation(radius = 8, passes = 3)
 
 /**
  * The sampled colour, over the whole screen.

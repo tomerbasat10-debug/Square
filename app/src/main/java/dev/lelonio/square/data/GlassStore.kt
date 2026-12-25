@@ -108,6 +108,14 @@ class GlassStore(private val context: Context) {
     /** Whether the listener has picked a profile, which is then theirs. */
     val chosen: Boolean get() = prefs.contains(KEY_PROFILE)
 
+    /** Whether the box was measured to be no faster without the glass. */
+    val kept: Boolean get() = prefs.getBoolean(KEY_KEPT, false)
+
+    fun keep() {
+        prefs.edit().putBoolean(KEY_KEPT, true).apply()
+        tryStyle(null)
+    }
+
     /** The box was measured, and draws the glass slower than the screen shows it. */
     fun tooHeavy() {
         if (chosen) return
@@ -221,7 +229,7 @@ class GlassStore(private val context: Context) {
 
     /** True while any of the numbers differ from the chosen profile's own. */
     val customised: Boolean
-        get() = prefs.all.keys.any { it != KEY_PROFILE && it != KEY_TOO_HEAVY }
+        get() = prefs.all.keys.any { it != KEY_PROFILE && it != KEY_TOO_HEAVY && it != KEY_KEPT }
 
     private fun putFloat(key: String, value: Float) {
         prefs.edit().putFloat(key, value).apply()
@@ -299,7 +307,8 @@ class GlassStore(private val context: Context) {
     private companion object {
         const val FILE_NAME = "square_glass"
         const val KEY_PROFILE = "profile"
-        const val KEY_TOO_HEAVY = "tv_too_heavy"
+        const val KEY_TOO_HEAVY = "tv_too_heavy_3"
+        const val KEY_KEPT = "tv_glass_kept"
         const val KEY_VIBRANCY = "vibrancy"
         const val KEY_BLUR = "blur"
         const val KEY_LENS_HEIGHT = "lens_height"

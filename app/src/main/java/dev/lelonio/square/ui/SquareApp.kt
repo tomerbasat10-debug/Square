@@ -62,6 +62,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.drawBehind
+import dev.lelonio.square.ui.tv.tvUnder
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.foundation.layout.imePadding
@@ -1966,9 +1967,11 @@ fun SquareApp(
                 val barsVisible by remember {
                     derivedStateOf { expand.value < 0.999f }
                 }
+                val underPlayer = { expand.value >= 0.999f && playback.hasItem && chrome > 0.99f }
                 Box(
                     Modifier
                         .fillMaxSize()
+                        .tvUnder(underPlayer)
                         // Kept as one picture while the player opens or shuts
                         // over it: nothing on it moves meanwhile, and a buffer
                         // of its own is drawn again only when something in it
@@ -2855,7 +2858,7 @@ fun SquareApp(
                         },
                         onPlayer = { scope.launch { expand.openPlayer() } },
                         backOpens = route == Routes.HOME,
-                        modifier = Modifier.align(Alignment.CenterStart),
+                        modifier = Modifier.align(Alignment.CenterStart).tvUnder(underPlayer),
                     )
                 } else if (chrome > 0.01f) Box(
                     Modifier
@@ -3739,6 +3742,12 @@ fun SquareApp(
                         background = {
                           if (dev.lelonio.square.ui.perf.FrameRate.diag == "bgsolid") {
                               Box(Modifier.fillMaxSize().layerBackdrop(playerBackdrop).background(Color(0xFF402020)))
+                              return@NowPlayingSheet
+                          }
+                          // On a television the sleeve itself is the room and
+                          // covers all of this; see RoomOfSleeve.
+                          if (dev.lelonio.square.ui.tv.Tv.active) {
+                              Box(Modifier.fillMaxSize().layerBackdrop(playerBackdrop).background(dev.lelonio.square.ui.theme.PageFloor))
                               return@NowPlayingSheet
                           }
                           Box(Modifier.fillMaxSize().layerBackdrop(playerBackdrop)) {

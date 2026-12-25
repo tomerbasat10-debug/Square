@@ -71,6 +71,8 @@ fun TvSearchField(
     query: String,
     onQuery: (String) -> Unit,
     modifier: Modifier = Modifier,
+    /** What the remote lands on as its page opens. */
+    first: Boolean = false,
     placeholder: String = stringResource(R.string.search_placeholder),
 ) {
     val context = LocalContext.current
@@ -117,6 +119,7 @@ fun TvSearchField(
             Pane(
                 Modifier
                     .focusRequester(pane)
+                    .then(if (first) Modifier.tvFirst() else Modifier)
                     .tvFocus(CircleShape, scale = 1.02f)
                     .clip(CircleShape)
                     .clickable(remember { MutableInteractionSource() }, indication = null) { typing = true },

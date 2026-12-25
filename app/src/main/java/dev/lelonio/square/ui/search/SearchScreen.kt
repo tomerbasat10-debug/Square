@@ -167,6 +167,7 @@ fun SearchScreen(
         if (dev.lelonio.square.ui.tv.Tv.active) {
             item(key = "tv-field", contentType = "field") {
                 dev.lelonio.square.ui.tv.TvSearchField(
+                    first = true,
                     query = query,
                     onQuery = onQuery,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),

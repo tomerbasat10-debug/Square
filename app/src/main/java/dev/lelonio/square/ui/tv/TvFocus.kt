@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusEventModifierNode
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.FocusRequesterModifierNode
@@ -68,6 +69,8 @@ import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.node.requireLayoutCoordinates
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.node.GlobalPositionAwareModifierNode
 import androidx.compose.ui.relocation.bringIntoView
@@ -172,7 +175,15 @@ internal class TvFocusNode(
             delay(350)
             val at = requireLayoutCoordinates().takeIf { focused && it.isAttached } ?: return@launch
             val seen = at.boundsInRoot()
-            if (seen.width < at.size.width * 0.9f || seen.height < at.size.height * 0.9f) bringIntoView()
+            // Under the sidebar, which lies over the rows' ends, is out of sight too.
+            val rail = with(currentValueOf(LocalDensity)) { TvRailRoom.toPx() }
+            val hidden = if (currentValueOf(LocalLayoutDirection) == LayoutDirection.Rtl) {
+                seen.right - (at.findRootCoordinates().size.width - rail)
+            } else {
+                rail - seen.left
+            }
+            val lost = page != null && hidden > 0f
+            if (lost || seen.width < at.size.width * 0.9f || seen.height < at.size.height * 0.9f) bringIntoView()
         }
     }
 
@@ -315,8 +326,14 @@ internal class TvLast(
         if (spot[0] < 0f) return false
         val near = nodes.mapNotNull { node -> node.middle()?.let { node to (it - Offset(spot[0], spot[1])).getDistance() } }
             .minByOrNull { it.second } ?: return false
-        return near.second < 48f && near.first.take()
+        return near.second < 160f && near.first.take()
     }
+
+    /** The first of the page as it is read from right to left: the system goes by the left edge whatever the language. */
+    fun start(): Boolean = nodes
+        .mapNotNull { node -> node.middle()?.let { node to it } }
+        .sortedWith(compareBy({ (it.second.y / 80f).toInt() }, { -it.second.x }))
+        .any { it.first.take() }
 
     fun note() {
         val at = now?.takeIf { it.focused }?.also { last = it }?.middle() ?: return
@@ -425,6 +442,7 @@ fun TvPage(
     val spot = androidx.compose.runtime.saveable.rememberSaveable { floatArrayOf(-1f, -1f) }
     val place = remember { TvLast(spot) }
     var seen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val open = inFront && !TvFocus.covered
     var holds by remember { mutableStateOf(false) }
     var asked by remember { mutableIntStateOf(TvFocus.pageAsked) }
@@ -442,7 +460,7 @@ fun TvPage(
         if (hasFirst && !seen) {
             first.takeWhenReady(tries = 10)
             if (TvFocus.held && !TvFocus.inSidebar) seen = true else requester.takeWhenReady(anywhere = true)
-        } else if (!place.take()) {
+        } else if (!place.take() && !(rtl && place.start())) {
             // Asked of the page only then: with the focus already somewhere on
             // it, it would leave it there.
             requester.takeWhenReady(anywhere = true)
@@ -606,6 +624,14 @@ fun Modifier.tvRow(): Modifier {
         }
     }.focusRequester(row).focusRestorer().focusGroup()
 }
+
+/**
+ * Not drawn while [hidden] under something that covers it whole. A box's GPU
+ * paints every layer of the screen it is given, seen or not, and the page and
+ * its room under the open player were most of what it had to do.
+ */
+fun Modifier.tvUnder(hidden: () -> Boolean): Modifier =
+    if (!Tv.active) this else drawWithContent { if (!hidden()) drawContent() }
 
 /** Out of the remote's reach while [hidden]; asked as it moves. Goes before the `clickable`. */
 fun Modifier.tvHides(hidden: () -> Boolean): Modifier =

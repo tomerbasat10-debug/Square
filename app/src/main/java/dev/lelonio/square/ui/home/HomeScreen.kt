@@ -1,5 +1,6 @@
 package dev.lelonio.square.ui.home
 
+import dev.lelonio.square.ui.tv.tvFirst
 import dev.lelonio.square.ui.tv.tvFocus
 import dev.lelonio.square.ui.components.arrives
 import dev.lelonio.square.ui.components.room
@@ -819,6 +820,8 @@ private fun Header(
                         .arrives("overline")
                         // Folded away it has no height, and the remote could still land on it.
                         .tvHides { collapse() > 0.5f }
+                        // From right to left, the arrows would start at the far end of the line.
+                        .tvFirst()
                         .tvFocus(RoundedCornerShape(8.dp), scale = 1f)
                         .clickable(
                             interactionSource = null,

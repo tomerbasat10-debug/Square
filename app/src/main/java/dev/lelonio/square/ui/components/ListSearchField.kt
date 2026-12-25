@@ -29,7 +29,7 @@ fun ListSearchField(
 ) {
     // One the remote can pass over; opened by a button, it is there to type in.
     if (dev.lelonio.square.ui.tv.Tv.active && !autoFocus) {
-        dev.lelonio.square.ui.tv.TvSearchField(query, onQuery, modifier, placeholder)
+        dev.lelonio.square.ui.tv.TvSearchField(query, onQuery, modifier, placeholder = placeholder)
         return
     }
     GlassSearchBar(
