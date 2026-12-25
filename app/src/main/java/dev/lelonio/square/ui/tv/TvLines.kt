@@ -144,20 +144,29 @@ fun Modifier.tvLineRing(on: Boolean): Modifier {
 @Composable
 fun BoxScope.TvLinesHint(lines: TvLines, synced: Boolean) {
     if (!Tv.active) return
+    TvHint(
+        visible = lines.reached,
+        text = stringResource(
+            when {
+                lines.at == null -> R.string.tv_lines_take
+                synced -> R.string.tv_lines_choose
+                else -> R.string.tv_lines_read
+            },
+        ),
+    )
+}
+
+/** A line about the buttons of the remote, at the foot of the words. */
+@Composable
+internal fun BoxScope.TvHint(visible: Boolean, text: String) {
     AnimatedVisibility(
-        visible = lines.reached && !TvAmbient.shown,
+        visible = visible && !TvAmbient.shown,
         enter = fadeIn(),
         exit = fadeOut(),
         modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp),
     ) {
         Text(
-            stringResource(
-                when {
-                    lines.at == null -> R.string.tv_lines_take
-                    synced -> R.string.tv_lines_choose
-                    else -> R.string.tv_lines_read
-                },
-            ),
+            text,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
             color = Color.White,

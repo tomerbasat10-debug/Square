@@ -2,6 +2,10 @@ package dev.lelonio.square.ui.tv
 
 import android.content.pm.PackageManager
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
@@ -136,6 +140,75 @@ class TvPlayerTest {
         press(listOf(Key.DirectionDown, Key.DirectionDown, Key.DirectionDown))
         assertEquals(0f, amount, 0f)
     }
+
+    @Test fun `the words are moved against the sound a twentieth of a second at a time`() {
+        var ms by mutableStateOf(0)
+        compose.setContent {
+            Box(Modifier.size(500.dp, 460.dp)) {
+                TvSyncDial(ms, { ms = it }, rememberLayerBackdrop(), Modifier.testTag("sync"))
+            }
+        }
+        compose.onNodeWithTag("sync").requestFocus()
+        press(listOf(Key.DirectionUp))
+        assertEquals("moved before it was taken hold of", 0, ms)
+        compose.onNodeWithTag("sync").requestFocus()
+        press(listOf(Key.DirectionCenter, Key.DirectionUp, Key.DirectionUp, Key.DirectionUp))
+        assertEquals(150, ms)
+        // Earlier than the sound as well: a television can be behind it.
+        press(List(5) { Key.DirectionDown })
+        assertEquals(-100, ms)
+        back()
+        press(listOf(Key.DirectionUp))
+        assertEquals("moved after it was let go of", -100, ms)
+    }
+
+    @Test fun `the words are never moved past a second`() {
+        var ms by mutableStateOf(980)
+        compose.setContent { TvSyncDial(ms, { ms = it }, rememberLayerBackdrop(), Modifier.testTag("sync")) }
+        compose.onNodeWithTag("sync").requestFocus()
+        press(listOf(Key.DirectionCenter, Key.DirectionUp, Key.DirectionUp))
+        assertEquals(1_000, ms)
+    }
+
+    /** The words go as a song ends, and whatever of theirs the remote was on with them. */
+    private fun songEnds(on: String) {
+        var words by mutableStateOf(true)
+        compose.setContent {
+            TvRoot {
+                Box(Modifier.size(960.dp, 540.dp)) {
+                    Box(Modifier.size(80.dp).testTag("page").tvFocus().focusable())
+                    Row(Modifier.fillMaxSize().tvTrap(first = TvFocus.play)) {
+                        Box(Modifier.size(80.dp).testTag("play").focusRequester(TvFocus.play).tvFocus().focusable())
+                        Column(Modifier.tvToWords()) {
+                            if (words) {
+                                Box(Modifier.size(80.dp).testTag("words").focusRequester(TvFocus.words).tvFocus().focusable())
+                                Box(Modifier.size(80.dp).testTag("button").tvFocus().focusable())
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNodeWithTag("play").assertIsFocused()
+        compose.onNodeWithTag(on).requestFocus()
+        compose.onNodeWithTag(on).assertIsFocused()
+        words = false
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(2_000)
+        words = true
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(2_000)
+        val has = listOf("play", "words", "button").filter {
+            compose.onNodeWithTag(it).fetchSemanticsNode().config
+                .getOrElse(androidx.compose.ui.semantics.SemanticsProperties.Focused) { false }
+        }
+        assertEquals("nothing in the player has the remote", 1, has.size)
+    }
+
+    @Test fun `a song ending under the words leaves the remote in the player`() = songEnds("words")
+
+    @Test fun `a song ending under their buttons leaves the remote in the player`() = songEnds("button")
 
     @Test fun `back lets go of the karaoke, as it was left`() {
         var amount by mutableStateOf(0f)

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.BoxScope
 import dev.lelonio.square.ui.tv.Tv
 import dev.lelonio.square.ui.tv.tvToWords
 import dev.lelonio.square.ui.tv.tvWander
+import dev.lelonio.square.ui.tv.TvSyncHint
 import dev.lelonio.square.ui.components.GlassChoiceMenu
 import dev.lelonio.square.ui.components.copyFrame
 import dev.lelonio.square.ui.tv.tvDrift
@@ -3668,6 +3669,19 @@ private fun LyricsStage(
                 // side would read as belonging to something else.
                 modifier = beside(6.dp, 56.dp),
             )
+        }
+
+        // How late the sound is, set with the words in sight: the slider for it
+        // stands in a panel that takes their place, and a television's sound
+        // may go through anything on its way to the listener.
+        if (Tv.active && lyrics?.synced == true && !optionsOpen) {
+            dev.lelonio.square.ui.tv.TvSyncDial(
+                ms = delayMs.toInt(),
+                onChange = { preferences.setLyricsOffset(output.key, it) },
+                backdrop = backdrop,
+                modifier = beside(6.dp, if (canRomanize) 206.dp else 156.dp),
+            )
+            TvSyncHint(delayMs.toInt())
         }
 
         // The pronunciation, in the same column: beside the translation

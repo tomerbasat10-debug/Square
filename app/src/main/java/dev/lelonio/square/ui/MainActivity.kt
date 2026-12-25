@@ -96,6 +96,23 @@ class MainActivity : ComponentActivity() {
                 event.keyCode == android.view.KeyEvent.KEYCODE_DPAD_LEFT ||
                 event.keyCode == android.view.KeyEvent.KEYCODE_DPAD_RIGHT
         }
+        // Channel up and down, on the many remotes with no keys for the music:
+        // the next song, and the one before.
+        if (event.keyCode == android.view.KeyEvent.KEYCODE_CHANNEL_UP ||
+            event.keyCode == android.view.KeyEvent.KEYCODE_CHANNEL_DOWN
+        ) {
+            val player = controller?.takeIf { it.currentMediaItem != null } ?: return super.dispatchKeyEvent(event)
+            if (event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                val forward = event.keyCode == android.view.KeyEvent.KEYCODE_CHANNEL_UP
+                when {
+                    dev.lelonio.square.backend.spotify.SpotifyVideoMode.enabled.value ->
+                        dev.lelonio.square.backend.spotify.SpotifyVideoMode.skip(forward)
+                    forward -> player.seekToNextMediaItem()
+                    else -> player.seekToPrevious()
+                }
+            }
+            return true
+        }
         val by = when (event.keyCode) {
             android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> SKIP_MS
             android.view.KeyEvent.KEYCODE_MEDIA_REWIND -> -SKIP_MS

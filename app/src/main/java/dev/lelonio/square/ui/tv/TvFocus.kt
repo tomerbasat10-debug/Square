@@ -597,12 +597,22 @@ fun Modifier.tvTrap(active: Boolean = true, first: FocusRequester? = null): Modi
     }
     val inFront = TvFocus.traps.lastOrNull() === token
     var opened by remember { mutableStateOf(false) }
-    LaunchedEffect(inFront, TvFocus.held) {
-        if (!inFront || (opened && TvFocus.held)) return@LaunchedEffect
-        (first.takeIf { !opened } ?: requester).takeWhenReady()
+    // It, and not only something in the app: what had the remote gone, as the
+    // words of a song are when it ends, the system gives it to the first thing
+    // it finds, and that is on the page underneath.
+    var holds by remember { mutableStateOf(false) }
+    var wasInFront by remember { mutableStateOf(false) }
+    LaunchedEffect(inFront, holds) {
+        val lost = wasInFront && inFront
+        wasInFront = inFront
+        if (!inFront || (opened && holds)) return@LaunchedEffect
+        // Back from what stood over it, to what it was on; that gone, to where
+        // it starts.
+        (first.takeIf { !opened || lost } ?: requester).takeWhenReady()
         opened = true
     }
     return this
+        .onFocusChanged { holds = it.hasFocus }
         .focusRequester(requester)
         .focusProperties {
             // Another one opening over it is let through.
@@ -720,6 +730,8 @@ fun Modifier.tvDial(
     // Not as a key: Android hands back to whoever asked for it last, past
     // whatever has the focus, and the player had asked before this. Asked for
     // only while held, and so always the last.
+    // Held and left, it is let go of as the player goes quiet.
+    androidx.compose.runtime.LaunchedEffect(TvAmbient.shown) { if (TvAmbient.shown) set(false) }
     if (held) {
         androidx.activity.compose.BackHandler {
             val undo = cancel

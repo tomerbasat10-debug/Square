@@ -89,6 +89,9 @@ object TvAmbient {
         KeyEvent.KEYCODE_MEDIA_PREVIOUS,
         KeyEvent.KEYCODE_MEDIA_FAST_FORWARD,
         KeyEvent.KEYCODE_MEDIA_REWIND,
+        // The next song and the one before; see MainActivity.dispatchKeyEvent.
+        KeyEvent.KEYCODE_CHANNEL_UP,
+        KeyEvent.KEYCODE_CHANNEL_DOWN,
     )
 }
 
