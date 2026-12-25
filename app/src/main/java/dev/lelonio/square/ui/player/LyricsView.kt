@@ -41,8 +41,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -95,10 +93,13 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -206,6 +207,169 @@ fun lyricsDirection(lines: List<LyricLine>, fallback: LayoutDirection): LayoutDi
         ltr > rtl -> LayoutDirection.Ltr
         rtl > ltr -> LayoutDirection.Rtl
         else -> fallback
+    }
+}
+
+/** The direction a word or a line is read in: its first letter's, or [fallback] without letters. */
+internal fun wordDirection(text: String, fallback: LayoutDirection): LayoutDirection =
+    lettersDirection(text) ?: fallback
+
+private fun lettersDirection(text: String): LayoutDirection? {
+    text.forEach { c ->
+        when (Character.getDirectionality(c)) {
+            Character.DIRECTIONALITY_LEFT_TO_RIGHT -> return LayoutDirection.Ltr
+            Character.DIRECTIONALITY_RIGHT_TO_LEFT,
+            Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC -> return LayoutDirection.Rtl
+        }
+    }
+    return null
+}
+
+/** A word of a row where it stands, and whether a space comes after it there. */
+internal data class StandingWord(val index: Int, val spaceAfter: Boolean)
+
+/**
+ * The words of one row, in the order they stand along [line]'s direction.
+ *
+ * A phrase in the other script is read its own way, so its words stand the
+ * other way round among themselves: "forever young" inside a Hebrew line. A
+ * word without letters goes with the phrase only when it is inside it.
+ *
+ * The spaces stay between the words they are sung between: turned round, a
+ * word has before it the space that is written after it, and the space after
+ * the whole phrase is the one after its last word.
+ */
+internal fun standingOrder(
+    words: List<LayoutDirection?>,
+    spaces: List<Boolean>,
+    line: LayoutDirection,
+): List<StandingWord> {
+    val order = mutableListOf<StandingWord>()
+    var from = 0
+    while (from < words.size) {
+        if (words[from] == null || words[from] == line) {
+            order += StandingWord(from, spaces[from])
+            from++
+            continue
+        }
+        var to = from
+        var next = from + 1
+        while (next < words.size && words[next] != line) {
+            if (words[next] != null) to = next
+            next++
+        }
+        for (index in to downTo from) {
+            order += StandingWord(index, if (index == from) spaces[to] else spaces[index - 1])
+        }
+        from = to + 1
+    }
+    return order
+}
+
+/**
+ * The words of a line, wrapped into rows, each row in reading order.
+ *
+ * The line runs the way its first letter is read, and hangs from the side the song
+ * does: an English line in a Hebrew song is read from the left, against the
+ * right edge like the lines around it.
+ */
+@Composable
+private fun WordRows(
+    line: LyricLine,
+    groups: List<List<Pair<LyricWord, String>>>,
+    isBackground: Boolean,
+    isOppositeAligned: Boolean,
+    word: @Composable (List<Pair<LyricWord, String>>) -> Unit,
+) {
+    val song = LocalLayoutDirection.current
+    val own = remember(line.text, song) { wordDirection(line.text, song) }
+    val directions = remember(groups) {
+        groups.map { group -> lettersDirection(group.joinToString("") { it.second }) }
+    }
+    // The space after a word belongs to the row, not to the word: which side of
+    // it that is depends on what stands next to it.
+    val spaces = remember(groups) {
+        groups.map { it.last().second.let { last -> last.isNotBlank() && last.last().isWhitespace() } }
+    }
+    val bare = remember(groups) {
+        groups.mapIndexed { i, group ->
+            if (!spaces[i]) group else group.dropLast(1) + group.last().let { it.first to it.second.trimEnd() }
+        }
+    }
+    val fromRight = hangingSide(isOppositeAligned, song) == 1f
+    val measurer = rememberTextMeasurer()
+    val style = lyricTextStyle(isBackground = isBackground)
+    val space = remember(style, measurer) { measurer.measure(" ", style).size.width }
+
+    CompositionLocalProvider(LocalLayoutDirection provides own) {
+        Layout(
+            content = { bare.forEach { word(it) } },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 2.dp),
+        ) { measurables, constraints ->
+            val loose = constraints.copy(minWidth = 0, minHeight = 0)
+            val placeables = measurables.map { it.measure(loose) }
+            val rows = mutableListOf<List<Int>>()
+            var row = mutableListOf<Int>()
+            var used = 0
+            placeables.forEachIndexed { index, placeable ->
+                val width = placeable.width + if (spaces[index]) space else 0
+                if (row.isNotEmpty() && used + width > constraints.maxWidth) {
+                    rows += row
+                    row = mutableListOf()
+                    used = 0
+                }
+                row += index
+                used += width
+            }
+            if (row.isNotEmpty()) rows += row
+            val heights = rows.map { r -> r.maxOf { placeables[it].height } }
+            layout(constraints.maxWidth, heights.sum().coerceAtLeast(constraints.minHeight)) {
+                var y = 0
+                rows.forEachIndexed { at, words ->
+                    val standing = standingOrder(words.map { directions[it] }, words.map { spaces[it] }, own)
+                    val gaps = standing.map { if (it.spaceAfter) space else 0 }
+                    val width = words.sumOf { placeables[it].width } + gaps.dropLast(1).sum()
+                    val left = if (fromRight) constraints.maxWidth - width else 0
+                    var along = 0
+                    standing.forEachIndexed { i, (index, _) ->
+                        val placeable = placeables[words[index]]
+                        val x = if (own == LayoutDirection.Rtl) width - along - placeable.width else along
+                        placeable.place(left + x, y)
+                        along += placeable.width + gaps[i]
+                    }
+                    y += heights[at]
+                }
+            }
+        }
+    }
+}
+
+/** The side a line hangs from, 0 the left and 1 the right: what it grows and shrinks from. */
+private fun hangingSide(isOppositeAligned: Boolean, direction: LayoutDirection): Float =
+    if (isOppositeAligned != (direction == LayoutDirection.Rtl)) 1f else 0f
+
+/**
+ * One word of a line, from its syllables. The word takes its place in the line
+ * the way the song runs, but its syllables follow each other the way the word
+ * is read: an English word in a Hebrew song is still read from the left.
+ */
+@Composable
+private fun SyllablesOfWord(
+    group: List<Pair<LyricWord, String>>,
+    syllable: @Composable (LyricWord, String) -> Unit,
+) {
+    val line = LocalLayoutDirection.current
+    val own = remember(group, line) { wordDirection(group.joinToString("") { it.second }, line) }
+    CompositionLocalProvider(LocalLayoutDirection provides own) {
+        Row(modifier = Modifier.wrapContentWidth()) {
+            group.forEach { (word, piece) ->
+                // Only the order is the word's. It grows and shrinks from the
+                // side its line does, or the spaces of a row come out uneven.
+                CompositionLocalProvider(LocalLayoutDirection provides line) { syllable(word, piece) }
+            }
+        }
     }
 }
 
@@ -862,7 +1026,7 @@ private fun resolveWordPieces(line: LyricLine): List<Pair<LyricWord, String>> {
 
 /**
  * Groups consecutive intra-word syllable pieces (pieces that do NOT end with whitespace,
- * and are not standalone CJK characters) into indivisible word clusters so [FlowRow]
+ * and are not standalone CJK characters) into indivisible word clusters so [WordRows]
  * never breaks a word like "control" or "emotional" across two lines while still
  * animating every syllable individually.
  */
@@ -894,10 +1058,9 @@ private fun groupSyllablesIntoWords(
 // ============================================================================
 
 /**
- * Inactive twin of [SyllableSyncLine]. Identical FlowRow and word splits so
+ * Inactive twin of [SyllableSyncLine]. Identical rows and word splits so
  * activating/deactivating a line never causes text re-wrapping or vertical jumps.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StaticWordsLine(
     line: LyricLine,
@@ -909,27 +1072,22 @@ private fun StaticWordsLine(
     }
     val style = lyricTextStyle(isBackground = isBackground)
 
-    FlowRow(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 2.dp),
-        horizontalArrangement = if (isOppositeAligned) Arrangement.End else Arrangement.Start,
-        verticalArrangement = Arrangement.spacedBy(0.dp),
-    ) {
-        wordGroups.forEach { group ->
-            Row(modifier = Modifier.wrapContentWidth()) {
-                group.forEach { (_, piece) ->
-                    val text = piece.trimEnd()
-                    Text(
-                        text = if (text.isEmpty()) piece else text,
-                        color = Color.White,
-                        softWrap = false,
-                        style = style,
-                    )
-                    if (text.isNotEmpty() && piece.length > text.length) {
-                        Text(text = " ", color = Color.Transparent, softWrap = false, style = style)
-                    }
-                }
+    WordRows(
+        line = line,
+        groups = wordGroups,
+        isBackground = isBackground,
+        isOppositeAligned = isOppositeAligned,
+    ) { group ->
+        SyllablesOfWord(group) { _, piece ->
+            val text = piece.trimEnd()
+            Text(
+                text = if (text.isEmpty()) piece else text,
+                color = Color.White,
+                softWrap = false,
+                style = style,
+            )
+            if (text.isNotEmpty() && piece.length > text.length) {
+                Text(text = " ", color = Color.Transparent, softWrap = false, style = style)
             }
         }
     }
@@ -1005,7 +1163,7 @@ private fun LyricLineItem(
         label = "lyricBlur",
     )
     val effectiveBlur = animatedBlur + (aboveBlurBoost.value * 4f)
-    val originX = if (isOpposite) 1f else 0f
+    val originX = hangingSide(isOpposite, LocalLayoutDirection.current)
 
     Box(
         modifier = modifier
@@ -1203,6 +1361,7 @@ private fun BackgroundVocalLineItem(
 ) {
     val visualSettings = LocalLyricVisualSettings.current
     val isOpposite = line.isOppositeAligned
+    val side = hangingSide(isOpposite, LocalLayoutDirection.current)
 
     val targetAlpha = if (isActive || unsynced) 0.60f else 0.30f
     val targetScale = if (isActive || unsynced) 1.0f else 0.92f
@@ -1233,7 +1392,7 @@ private fun BackgroundVocalLineItem(
                 scaleX = animatedScale
                 scaleY = animatedScale
                 alpha = animatedAlpha
-                transformOrigin = TransformOrigin(if (isOpposite) 1f else 0f, 0.5f)
+                transformOrigin = TransformOrigin(side, 0.5f)
                 clip = false
                 compositingStrategy = CompositingStrategy.ModulateAlpha
 
@@ -1375,7 +1534,6 @@ fun calculateCharacterTimings(word: LyricWord, piece: String): List<CharacterTim
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SyllableSyncLine(
     line: LyricLine,
@@ -1388,26 +1546,21 @@ fun SyllableSyncLine(
         groupSyllablesIntoWords(resolveWordPieces(line))
     }
 
-    FlowRow(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 2.dp),
-        horizontalArrangement = if (isOppositeAligned) Arrangement.End else Arrangement.Start,
-        verticalArrangement = Arrangement.spacedBy(0.dp),
-    ) {
-        wordGroups.forEach { group ->
-            Row(modifier = Modifier.wrapContentWidth()) {
-                group.forEach { (word, piece) ->
-                    KaraokeWordItem(
-                        word = word,
-                        piece = piece,
-                        syncMode = syncMode,
-                        progressProvider = progressProvider,
-                        isBackground = isBackground,
-                        isOppositeAligned = isOppositeAligned,
-                    )
-                }
-            }
+    WordRows(
+        line = line,
+        groups = wordGroups,
+        isBackground = isBackground,
+        isOppositeAligned = isOppositeAligned,
+    ) { group ->
+        SyllablesOfWord(group) { word, piece ->
+            KaraokeWordItem(
+                word = word,
+                piece = piece,
+                syncMode = syncMode,
+                progressProvider = progressProvider,
+                isBackground = isBackground,
+                isOppositeAligned = isOppositeAligned,
+            )
         }
     }
 }
@@ -1542,14 +1695,19 @@ fun KaraokeWordItem(
     if (isLetterGroup) {
         val space = remember(piece) { piece.substring(piece.trimEnd().length) }
         Row(modifier = modifier.wrapContentWidth()) {
-            KaraokeLetterGroup(
-                word = word,
-                charTimings = charTimings,
-                progressProvider = progressProvider,
-                jumpPadding = jumpPadding,
-                isBackground = isBackground,
-                isOppositeAligned = isOppositeAligned,
-            )
+            val line = LocalLayoutDirection.current
+            val own = remember(piece, line) { wordDirection(piece, line) }
+            CompositionLocalProvider(LocalLayoutDirection provides own) {
+                KaraokeLetterGroup(
+                    word = word,
+                    charTimings = charTimings,
+                    progressProvider = progressProvider,
+                    jumpPadding = jumpPadding,
+                    isBackground = isBackground,
+                    side = hangingSide(isOppositeAligned, line),
+                    isOppositeAligned = isOppositeAligned,
+                )
+            }
             if (space.isNotEmpty()) {
                 Text(
                     text = space,
@@ -1581,6 +1739,9 @@ private fun GradientGlyphText(
 ) {
     val litAlpha = if (isBackground) 0.60f else LIT_ALPHA
     val unlitAlpha = if (isBackground) 0.30f else UNLIT_ALPHA
+    // The light crosses a word the way it is read.
+    val line = LocalLayoutDirection.current
+    val fromRight = remember(text, line) { wordDirection(text, line) == LayoutDirection.Rtl }
 
     Text(
         text = text,
@@ -1600,8 +1761,8 @@ private fun GradientGlyphText(
                                 Color.Black.copy(alpha = litAlpha),
                                 Color.Black.copy(alpha = unlitAlpha),
                             ),
-                            startX = start,
-                            endX = start + w * GRADIENT_SOFT_EDGE,
+                            startX = if (fromRight) w - start else start,
+                            endX = if (fromRight) w - start - w * GRADIENT_SOFT_EDGE else start + w * GRADIENT_SOFT_EDGE,
                         ),
                         blendMode = BlendMode.DstIn,
                     )
@@ -1672,6 +1833,7 @@ private fun KaraokePlainWord(
 ) {
     val visualSettings = LocalLyricVisualSettings.current
     val style = lyricTextStyle(isBackground = isBackground)
+    val side = hangingSide(isOppositeAligned, LocalLayoutDirection.current)
     val anim = remember(word) {
         val now = progressProvider()
         val phase = phaseOf(now, word.startMs, word.endMs)
@@ -1740,7 +1902,7 @@ private fun KaraokePlainWord(
                         scaleX = scaled
                         scaleY = scaled
                         translationY = anim.yOffset.floatValue * fontPx * strength
-                        transformOrigin = if (isOppositeAligned) TransformOrigin(1f, 0.5f) else TransformOrigin(0f, 0.5f)
+                        transformOrigin = TransformOrigin(side, 0.5f)
                         clip = false
                     }
                     .padding(jumpPadding),
@@ -1775,6 +1937,7 @@ private fun KaraokeLetterGroup(
     progressProvider: () -> Long,
     jumpPadding: Dp,
     isBackground: Boolean = false,
+    side: Float,
     isOppositeAligned: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
@@ -1911,7 +2074,7 @@ private fun KaraokeLetterGroup(
                 scaleX = scaled
                 scaleY = scaled
                 translationY = wordAnim.yOffset.floatValue * fontPx * strength
-                transformOrigin = if (isOppositeAligned) TransformOrigin(1f, 0.5f) else TransformOrigin(0f, 0.5f)
+                transformOrigin = TransformOrigin(side, 0.5f)
                 clip = false
             }
             .padding(jumpPadding),
