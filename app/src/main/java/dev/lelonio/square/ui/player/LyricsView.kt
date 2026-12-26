@@ -396,6 +396,13 @@ private fun isLineActiveAt(
         (line.effectiveEndMs - newest.effectiveStartMs) >= MULTI_ACTIVE_MIN_OVERLAP_MS
 }
 
+/** Words alone: neither voices behind them nor the dots of a pause, which glow. */
+private fun isPlainWords(line: LyricLine, next: LyricLine?): Boolean {
+    if (line.text.isBlank() || line.text.trim() == "♪" || line.backgroundLines.isNotEmpty()) return false
+    val end = line.endTimeMs ?: line.words.maxOfOrNull { it.endMs } ?: return true
+    return next == null || next.effectiveStartMs - end < 7_000L
+}
+
 /**
  * Atmospheric scroll focus effect ported from Lyricofy: gently dims lines as they
  * drift away from the 22% focal point.
@@ -403,7 +410,15 @@ private fun isLineActiveAt(
 fun Modifier.scrollFocusEffect(
     index: Int,
     lazyListState: LazyListState,
+    /**
+     * Nothing in it lies over anything else, as in a line of plain words. It is
+     * then dimmed as it is drawn. Anything else is drawn aside first and dimmed
+     * whole, which is one such picture for every line on the screen, on every
+     * frame. On the box measured, sparing them did not change the frame rate.
+     */
+    flat: Boolean = false,
 ): Modifier = this.graphicsLayer {
+    compositingStrategy = if (flat) CompositingStrategy.ModulateAlpha else CompositingStrategy.Auto
     val layoutInfo = lazyListState.layoutInfo
     val visibleItem = layoutInfo.visibleItemsInfo.find { it.index == index }
     val viewportHeight = layoutInfo.viewportSize.height.toFloat()
@@ -701,8 +716,12 @@ fun LyricsView(
                     }
 
                     Column(
-                        modifier = Modifier
-                            .scrollFocusEffect(index = itemIndex, lazyListState = listState),
+                        modifier = Modifier.scrollFocusEffect(
+                            index = itemIndex,
+                            lazyListState = listState,
+                            // The glow lies under its words, and the ring around them.
+                            flat = !isActive && !ringed && isPlainWords(line, nextLine),
+                        ),
                     ) {
                         LyricLineItem(
                             line = line,

@@ -91,12 +91,18 @@ class LyricsFramesTest {
         compose.mainClock.advanceTimeBy(300)
     }
 
-    /** Words composed on this very frame are only whole the second time they are drawn here. */
+    /** Words composed on this very frame are only whole once they have been drawn again here, so until nothing changes. */
     private fun shot(name: String) {
         val words = compose.onNodeWithTag("words")
-        val first = File.createTempFile("lyrics", ".png")
-        words.captureRoboImage(first, RoborazziOptions(taskType = RoborazziTaskType.Record))
-        first.delete()
+        val file = File.createTempFile("lyrics", ".png")
+        var before = byteArrayOf()
+        for (draw in 1..8) {
+            words.captureRoboImage(file, RoborazziOptions(taskType = RoborazziTaskType.Record))
+            val now = file.readBytes()
+            if (now.contentEquals(before)) break
+            before = now
+        }
+        file.delete()
         words.captureRoboImage("src/test/screenshots/lyrics_$name.png")
     }
 
