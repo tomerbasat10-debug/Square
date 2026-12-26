@@ -147,8 +147,12 @@ android {
          */
         create("dev") {
             initWith(getByName("release"))
-            isMinifyEnabled = false
-            isShrinkResources = false
+            // `-Psquare.devShrunk=true` puts it through R8 as a release is. For a TV
+            // box: it stays installed there, and its four slow cores feel what the
+            // shrinker leaves out and pulls together. Minutes longer to build.
+            val shrunk = providers.gradleProperty("square.devShrunk").orNull == "true"
+            isMinifyEnabled = shrunk
+            isShrinkResources = shrunk
             // This build type is release-shaped, so BuildConfig.DEBUG is false
             // here and anything gated on it stays off — including the log the
             // vendored InnerTube module writes through Timber, which is the
