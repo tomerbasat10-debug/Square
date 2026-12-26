@@ -1741,10 +1741,10 @@ private fun YouTubeHome(
         // titles. Not reshaped into a fixed set of rows: the page is different
         // signed in and signed out, and it changes on its own besides.
         home.rows.forEachIndexed { index, row ->
-            item(key = "head-$index-${row.title}") { Heading(row.title, row.strapline) }
+            item(key = "head-$index-${row.title}", contentType = "head") { Heading(row.title, row.strapline) }
 
             if (row.tracks.isNotEmpty()) {
-                item(key = "tracks-$index-${row.title}") {
+                item(key = "tracks-$index-${row.title}", contentType = "tracks") {
                     // A shelf of songs long enough to be a list is drawn as
                     // one: four rows deep, scrolling sideways a screen at a
                     // time, which is what "quick picks" is in the app this
@@ -1760,7 +1760,7 @@ private fun YouTubeHome(
             }
 
             if (row.items.isNotEmpty()) {
-                item(key = "items-$index-${row.title}") {
+                item(key = "items-$index-${row.title}", contentType = "items") {
                     LazyRow(
                         contentPadding = dev.lelonio.square.ui.tv.tvSides(PaddingValues(horizontal = 20.dp)),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -1796,7 +1796,7 @@ private fun YouTubeHome(
         // Last: the rows above change on their own, this one only changes
         // because the user did something.
         if (recent.isNotEmpty()) {
-            item(key = "recent-head") { Heading(stringResource(R.string.play_again)) }
+            item(key = "recent-head", contentType = "head") { Heading(stringResource(R.string.play_again)) }
             item(key = "recent") {
                 LazyRow(
                     contentPadding = dev.lelonio.square.ui.tv.tvSides(PaddingValues(horizontal = 20.dp)),
@@ -1862,9 +1862,9 @@ fun SourceRowsPage(
         }
 
         rows.forEachIndexed { index, row ->
-            item(key = "head-$index-${row.title}") { Heading(row.title, row.strapline) }
+            item(key = "head-$index-${row.title}", contentType = "head") { Heading(row.title, row.strapline) }
             if (row.tracks.isNotEmpty()) {
-                item(key = "tracks-$index-${row.title}") {
+                item(key = "tracks-$index-${row.title}", contentType = "tracks") {
                     if (row.tracks.size >= QUICK_PICK_MINIMUM) {
                         QuickPicks(row.tracks) { i -> onPlay(row.tracks, i) }
                     } else {
@@ -1873,7 +1873,7 @@ fun SourceRowsPage(
                 }
             }
             if (row.items.isNotEmpty()) {
-                item(key = "items-$index-${row.title}") {
+                item(key = "items-$index-${row.title}", contentType = "items") {
                     LazyRow(
                         contentPadding = dev.lelonio.square.ui.tv.tvSides(PaddingValues(horizontal = 20.dp)),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),

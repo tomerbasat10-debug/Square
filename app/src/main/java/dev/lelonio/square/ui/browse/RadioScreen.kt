@@ -153,7 +153,7 @@ fun RadioScreen(
             .distinctBy { it.title.lowercase() }
 
         uniqueShelves.forEachIndexed { shelfIndex, shelf ->
-            item(key = "shelf_${shelfIndex}_${shelf.title}", span = { GridItemSpan(maxLineSpan) }) {
+            item(key = "shelf_${shelfIndex}_${shelf.title}", contentType = "head", span = { GridItemSpan(maxLineSpan) }) {
                 Text(
                     shelf.title,
                     style = MaterialTheme.typography.titleLarge,
@@ -161,7 +161,7 @@ fun RadioScreen(
                     modifier = Modifier.arrives("heading").padding(bottom = 2.dp),
                 )
             }
-            item(key = "row_${shelfIndex}_${shelf.title}", span = { GridItemSpan(maxLineSpan) }) {
+            item(key = "row_${shelfIndex}_${shelf.title}", contentType = "row", span = { GridItemSpan(maxLineSpan) }) {
                 val uniqueMixes = shelf.items
                     .filter { it.uri.isNotBlank() }
                     .distinctBy { it.uri }
@@ -178,7 +178,7 @@ fun RadioScreen(
             .distinctBy { it.uri }
 
         if (uniqueSeeds.isNotEmpty()) {
-            item(key = "stations_title", span = { GridItemSpan(maxLineSpan) }) {
+            item(key = "stations_title", contentType = "head", span = { GridItemSpan(maxLineSpan) }) {
                 Text(
                     stringResource(R.string.stations_for_you),
                     style = MaterialTheme.typography.titleLarge,
@@ -187,7 +187,7 @@ fun RadioScreen(
                 )
             }
 
-            items(uniqueSeeds, key = { it.uri }) { seed ->
+            items(uniqueSeeds, key = { it.uri }, contentType = { "station" }) { seed ->
                 StationTile(seed) { onOpen(seed) }
             }
         }

@@ -201,15 +201,15 @@ internal fun QueueList(queue: List<QueueEntry>, actions: QueueActions) {
             state = listState,
         ) {
             if (history.isNotEmpty()) {
-                item(key = "history-heading") { Heading(stringResource(R.string.queue_history)) }
-                items(queue.indices.filter { queue[it].played }, key = { "played:" + keyOf(it) }) { at ->
+                item(key = "history-heading", contentType = "head") { Heading(stringResource(R.string.queue_history)) }
+                items(queue.indices.filter { queue[it].played }, key = { "played:" + keyOf(it) }, contentType = { "song" }) { at ->
                     TrackRow(queue[at], actions, selected = false, selecting = false, onLongPress = null, trailing = {})
                 }
             }
 
             if (current != null) {
-                item(key = "now-heading") { Heading(stringResource(R.string.queue_now_playing)) }
-                item(key = "now:" + keyOf(currentPosition)) {
+                item(key = "now-heading", contentType = "head") { Heading(stringResource(R.string.queue_now_playing)) }
+                item(key = "now:" + keyOf(currentPosition), contentType = "now") {
                     TrackRow(current, actions, selected = false, selecting = false, onLongPress = null, trailing = {})
                 }
             }
@@ -219,7 +219,7 @@ internal fun QueueList(queue: List<QueueEntry>, actions: QueueActions) {
                 // first, then what follows from the playlist.
                 val previous = upcoming.getOrNull(position - 1)?.second
                 if (entry.queued && (previous == null || !previous.queued)) {
-                    item(key = "queued-heading-$position") {
+                    item(key = "queued-heading-$position", contentType = "head") {
                         Heading(
                             stringResource(R.string.queue_next_in_queue),
                             action = if (actions.editable && !selecting) stringResource(R.string.queue_clear) else null,
@@ -234,7 +234,7 @@ internal fun QueueList(queue: List<QueueEntry>, actions: QueueActions) {
                     }
                 }
                 if (!entry.queued && (previous == null || previous.queued)) {
-                    item(key = "context-heading-$position") {
+                    item(key = "context-heading-$position", contentType = "head") {
                         Heading(
                             if (contextLabel.isNotEmpty()) {
                                 stringResource(R.string.queue_next_from, contextLabel)
@@ -244,7 +244,7 @@ internal fun QueueList(queue: List<QueueEntry>, actions: QueueActions) {
                         )
                     }
                 }
-                item(key = key) {
+                item(key = key, contentType = "waiting") {
                     ReorderableItem(reorder, key = key) { isDragged ->
                         val isDragging = isDragged || carried?.first == key
                         // Lifted on a tinted card of its own: a shadow under a

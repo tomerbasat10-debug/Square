@@ -527,7 +527,7 @@ fun LibraryScreen(
                             }
                         }
 
-                        items(rows, key = { "pl_${it.uri}" }) { playlist ->
+                        items(rows, key = { "pl_${it.uri}" }, contentType = { "playlist" }) { playlist ->
                             if (reorderingPinned && playlist.uri in pinned) {
                                 ReorderableItem(gridReorder, key = "pl_${playlist.uri}") { dragging ->
                                     GridTile(
@@ -610,7 +610,7 @@ fun LibraryScreen(
                             item(key = "artists") { ArtistShelf(artists, onOpenArtist) }
                         }
 
-                        items(rows, key = { "pl_${it.uri}" }) { playlist ->
+                        items(rows, key = { "pl_${it.uri}" }, contentType = { "playlist" }) { playlist ->
                             if (reorderingPinned && playlist.uri in pinned) {
                                 ReorderableItem(listReorder, key = "pl_${playlist.uri}") { dragging ->
                                     ListRow(
