@@ -24,6 +24,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,12 +39,14 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import dev.lelonio.square.R
 import dev.lelonio.square.ui.components.AppGlyph
@@ -102,12 +105,16 @@ fun TvSidebar(
     val wide = if (glass) 0.45f else 0.90f
     var open by remember { mutableStateOf(false) }
     val here = remember { FocusRequester() }
-    val width by animateDpAsState(
+    // Both are asked for while it is laid out and drawn, never while it is
+    // composed: they move on every frame the sidebar opens or closes.
+    val width = animateDpAsState(
         if (open) OpenWidth else RailWidth,
         spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow),
         label = "sidebar",
     )
-    val words by animateFloatAsState(if (open) 1f else 0f, spring(stiffness = Spring.StiffnessMediumLow), label = "words")
+    val shown = animateFloatAsState(if (open) 1f else 0f, spring(stiffness = Spring.StiffnessMediumLow), label = "words")
+    val words = remember(shown) { { shown.value } }
+    val worded by remember(shown) { derivedStateOf { shown.value > 0.01f } }
     // From the first page, back goes to the places before it leaves the app.
     androidx.activity.compose.BackHandler(enabled = backOpens && !open && !TvFocus.covered) {
         TvFocus.pressedSideways = true
@@ -116,7 +123,11 @@ fun TvSidebar(
     Column(
         modifier
             .padding(start = TvEdge, top = TvEdge, bottom = TvEdge)
-            .width(width)
+            .layout { measurable, constraints ->
+                val across = constraints.constrainWidth(width.value.roundToPx())
+                val placeable = measurable.measure(constraints.copy(minWidth = across, maxWidth = across))
+                layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
+            }
             .fillMaxHeight()
             .onFocusChanged {
                 // Whatever had the focus went away, and the system handed it to
@@ -132,7 +143,7 @@ fun TvSidebar(
             .focusGroup()
             .liquidGlass(config = config, shape = PaneShape, ownBackdrop = backdrop)
             .clip(PaneShape)
-            .drawBehind { drawRect(ground.copy(alpha = shut + words * (wide - shut))) }
+            .drawBehind { drawRect(ground.copy(alpha = shut + words() * (wide - shut))) }
             .padding(horizontal = 8.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -142,20 +153,28 @@ fun TvSidebar(
         ) {
             AppGlyph(28.dp)
             Spacer(Modifier.width(14.dp))
-            Box(Modifier.graphicsLayer { alpha = words }) { if (words > 0.01f) SquareWordmark(14.dp) }
+            Box(Modifier.graphicsLayer { alpha = words() }) { if (worded) SquareWordmark(14.dp) }
         }
         Spacer(Modifier.height(10.dp))
         places.forEach { place ->
-            Place(place, place.key == current, words, if (place.key == current) here else null) { onPlace(place.key) }
+            Place(place, place.key == current, worded, words, if (place.key == current) here else null) { onPlace(place.key) }
         }
         Spacer(Modifier.weight(1f))
-        if (playback.hasItem) NowPlaying(playback, words, onPlayer)
-        Place(settings, settings.key == current, words, if (settings.key == current) here else null) { onPlace(settings.key) }
+        if (playback.hasItem) NowPlaying(playback, worded, words, onPlayer)
+        Place(settings, settings.key == current, worded, words, if (settings.key == current) here else null) { onPlace(settings.key) }
     }
 }
 
 @Composable
-private fun Place(place: TvPlace, chosen: Boolean, words: Float, requester: FocusRequester?, onClick: () -> Unit) {
+private fun Place(
+    place: TvPlace,
+    chosen: Boolean,
+    /** Open enough for its name to be there at all, and how far it has come in. */
+    worded: Boolean,
+    words: () -> Float,
+    requester: FocusRequester?,
+    onClick: () -> Unit,
+) {
     val ink = Ink
     Row(
         Modifier
@@ -173,7 +192,7 @@ private fun Place(place: TvPlace, chosen: Boolean, words: Float, requester: Focu
         val label = stringResource(place.label)
         val tint = ink.copy(alpha = if (chosen) 1f else 0.72f)
         Icon(place.icon, contentDescription = label, tint = tint, modifier = Modifier.size(26.dp))
-        if (words > 0.01f) {
+        if (worded) {
             Text(
                 label,
                 style = MaterialTheme.typography.titleMedium,
@@ -181,7 +200,7 @@ private fun Place(place: TvPlace, chosen: Boolean, words: Float, requester: Focu
                 color = tint,
                 maxLines = 1,
                 softWrap = false,
-                modifier = Modifier.padding(start = 16.dp).graphicsLayer { alpha = words },
+                modifier = Modifier.padding(start = 16.dp).graphicsLayer { alpha = words() },
             )
         }
     }
@@ -189,7 +208,7 @@ private fun Place(place: TvPlace, chosen: Boolean, words: Float, requester: Focu
 
 /** What is playing, and the way into the player. */
 @Composable
-private fun NowPlaying(playback: PlaybackState, words: Float, onClick: () -> Unit) {
+private fun NowPlaying(playback: PlaybackState, worded: Boolean, words: () -> Float, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -212,8 +231,8 @@ private fun NowPlaying(playback: PlaybackState, words: Float, onClick: () -> Uni
             corner = 11.dp,
             decodeSize = 42.dp,
         )
-        if (words > 0.01f) {
-            Column(Modifier.padding(start = 12.dp).graphicsLayer { alpha = words }) {
+        if (worded) {
+            Column(Modifier.padding(start = 12.dp).graphicsLayer { alpha = words() }) {
                 Text(
                     playback.title,
                     style = MaterialTheme.typography.bodyMedium,
