@@ -18,8 +18,6 @@ import dev.lelonio.square.ui.tv.TvLinesHint
 import dev.lelonio.square.ui.tv.TvLinesStop
 import dev.lelonio.square.ui.tv.tvLineRing
 import android.graphics.BlurMaskFilter
-import android.graphics.RenderEffect
-import android.graphics.Shader
 import android.os.Build
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
@@ -87,25 +85,28 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -908,6 +909,14 @@ private fun IntroCountdownItem(
     }
 }
 
+/** One dot for each quarter of the wait behind us, up to the three there are. */
+private fun dotsLit(progress: Float): Int = when {
+    progress >= 0.75f -> 3
+    progress >= 0.50f -> 2
+    progress >= 0.25f -> 1
+    else -> 0
+}
+
 @Composable
 private fun InterludeDotsItem(
     interludeStartMs: Long,
@@ -918,10 +927,9 @@ private fun InterludeDotsItem(
     modifier: Modifier = Modifier,
 ) {
     val duration = (interludeEndMs - interludeStartMs).coerceAtLeast(1L)
-    val progress by remember(interludeStartMs, interludeEndMs) {
-        derivedStateOf {
-            ((progressProvider() - interludeStartMs).toFloat() / duration.toFloat()).coerceIn(0f, 1f)
-        }
+    // How many are lit, not how far along it is: that would compose them on every frame.
+    val lit by remember(interludeStartMs, interludeEndMs) {
+        derivedStateOf { dotsLit((progressProvider() - interludeStartMs).toFloat() / duration.toFloat()) }
     }
 
     Box(
@@ -941,9 +949,9 @@ private fun InterludeDotsItem(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(24.dp),
         ) {
-            PulsingGlowDot(isActive = isActive && progress >= 0.25f, activeColor = Color.White, isLooping = true, staggerDelay = 0)
-            PulsingGlowDot(isActive = isActive && progress >= 0.50f, activeColor = Color.White, isLooping = true, staggerDelay = 200)
-            PulsingGlowDot(isActive = isActive && progress >= 0.75f, activeColor = Color.White, isLooping = true, staggerDelay = 400)
+            PulsingGlowDot(isActive = isActive && lit >= 1, activeColor = Color.White, isLooping = true, staggerDelay = 0)
+            PulsingGlowDot(isActive = isActive && lit >= 2, activeColor = Color.White, isLooping = true, staggerDelay = 200)
+            PulsingGlowDot(isActive = isActive && lit >= 3, activeColor = Color.White, isLooping = true, staggerDelay = 400)
         }
     }
 }
@@ -974,9 +982,11 @@ private fun PulsingGlowDot(
         }
     }
 
-    val t = jumpProgress.value
-    val gracefulCurve = 16f * t * t * (1f - t) * (1f - t)
-    val jumpY = -12f * gracefulCurve * visualSettings.jumpStrength.coerceIn(0.25f, 2.5f)
+    // Asked for while drawing, never while composing: it moves on every frame.
+    val gracefulCurve = {
+        val t = jumpProgress.value
+        16f * t * t * (1f - t) * (1f - t)
+    }
 
     val glowEntrance by animateFloatAsState(
         targetValue = if (isActive) 1f else 0f,
@@ -992,7 +1002,13 @@ private fun PulsingGlowDot(
 
     val glowIntensity = visualSettings.glowIntensity
     val glowRadius = visualSettings.glowRadius
-    val lyricsSize = visualSettings.lyricsSize
+    val blurRadius = (15f * glowIntensity * glowRadius * visualSettings.lyricsSize).coerceIn(1f, 45f)
+    val glowPaint = remember(activeColor, blurRadius) {
+        Paint().asFrameworkPaint().apply {
+            color = activeColor.toArgb()
+            maskFilter = BlurMaskFilter(blurRadius, BlurMaskFilter.Blur.NORMAL)
+        }
+    }
 
     Box(
         modifier = Modifier.size(13.dp),
@@ -1002,7 +1018,7 @@ private fun PulsingGlowDot(
             modifier = Modifier
                 .requiredSize(61.dp)
                 .graphicsLayer {
-                    translationY = jumpY
+                    translationY = -12f * gracefulCurve() * visualSettings.jumpStrength.coerceIn(0.25f, 2.5f)
                     this.alpha = alpha
                 }
                 .drawBehind {
@@ -1010,19 +1026,14 @@ private fun PulsingGlowDot(
                     val coreRadius = 13.dp.toPx() / 2f
 
                     if (glowEntrance > 0.01f && glowIntensity > 0f && glowRadius > 0f) {
-                        val blurRadius = (15f * glowIntensity * glowRadius * lyricsSize).coerceIn(1f, 45f)
                         drawIntoCanvas { canvas ->
-                            val paint = Paint().asFrameworkPaint().apply {
-                                color = activeColor.toArgb()
-                                val pulse = 0.85f + (0.15f * gracefulCurve)
-                                setAlpha((255 * 0.75f * glowIntensity * glowEntrance * pulse).toInt().coerceIn(0, 255))
-                                maskFilter = BlurMaskFilter(blurRadius, BlurMaskFilter.Blur.NORMAL)
-                            }
+                            val pulse = 0.85f + (0.15f * gracefulCurve())
+                            glowPaint.alpha = (255 * 0.75f * glowIntensity * glowEntrance * pulse).toInt().coerceIn(0, 255)
                             canvas.nativeCanvas.drawCircle(
                                 center.x,
                                 center.y,
                                 coreRadius + (blurRadius / 4f),
-                                paint,
+                                glowPaint,
                             )
                         }
                     }
@@ -1129,6 +1140,21 @@ private fun StaticWordsLine(
     }
 }
 
+/**
+ * The blur of a line that is not being sung.
+ *
+ * Compose's own effect rather than the platform's: two of the same radius are
+ * equal, so a line that only moves or fades keeps the blur it has already been
+ * drawn with. A platform one is new each time it is made, and every line was
+ * blurred again on every frame of a line change.
+ */
+private fun lineBlur(radius: Float): RenderEffect? =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && radius > 0.4f) {
+        BlurEffect(radius, radius, TileMode.Decal)
+    } else {
+        null
+    }
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun LyricLineItem(
@@ -1200,7 +1226,6 @@ private fun LyricLineItem(
         animationSpec = tween(durationMillis = 1000, easing = AppleSmooth),
         label = "lyricBlur",
     )
-    val effectiveBlur = animatedBlur + (aboveBlurBoost.value * 4f)
     val originX = hangingSide(isOpposite, LocalLayoutDirection.current)
 
     Box(
@@ -1226,16 +1251,7 @@ private fun LyricLineItem(
                 transformOrigin = TransformOrigin(originX, 0.5f)
                 clip = false
                 compositingStrategy = CompositingStrategy.ModulateAlpha
-
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    renderEffect = if (effectiveBlur > 0.4f) {
-                        RenderEffect
-                            .createBlurEffect(effectiveBlur, effectiveBlur, Shader.TileMode.DECAL)
-                            .asComposeRenderEffect()
-                    } else {
-                        null
-                    }
-                }
+                renderEffect = lineBlur(animatedBlur + (aboveBlurBoost.value * 4f))
             }
             .padding(start = 24.dp, end = 16.dp, top = 19.dp, bottom = 19.dp)
             .zIndex(if (highlighted) 100f else 1f),
@@ -1271,10 +1287,8 @@ private fun LyricLineItem(
                 val startMs = line.startTimeMs ?: 0L
                 val endMs = line.endTimeMs ?: nextLineStartMs ?: (startMs + 4_000L)
                 val duration = (endMs - startMs).coerceAtLeast(1L)
-                val progress by remember(startMs, endMs) {
-                    derivedStateOf {
-                        ((progressProvider() - startMs).toFloat() / duration.toFloat()).coerceIn(0f, 1f)
-                    }
+                val lit by remember(startMs, endMs) {
+                    derivedStateOf { dotsLit((progressProvider() - startMs).toFloat() / duration.toFloat()) }
                 }
                 val dotGroupScale by animateFloatAsState(
                     targetValue = if (isActive) 1f else 0f,
@@ -1295,9 +1309,9 @@ private fun LyricLineItem(
                         }
                         .padding(vertical = 12.dp),
                 ) {
-                    PulsingGlowDot(isActive = isActive && progress >= 0.25f, activeColor = Color.White, isLooping = true, staggerDelay = 0)
-                    PulsingGlowDot(isActive = isActive && progress >= 0.50f, activeColor = Color.White, isLooping = true, staggerDelay = 200)
-                    PulsingGlowDot(isActive = isActive && progress >= 0.75f, activeColor = Color.White, isLooping = true, staggerDelay = 400)
+                    PulsingGlowDot(isActive = isActive && lit >= 1, activeColor = Color.White, isLooping = true, staggerDelay = 0)
+                    PulsingGlowDot(isActive = isActive && lit >= 2, activeColor = Color.White, isLooping = true, staggerDelay = 200)
+                    PulsingGlowDot(isActive = isActive && lit >= 3, activeColor = Color.White, isLooping = true, staggerDelay = 400)
                 }
             } else {
                 val shadowBlur = (if (isBg) 8f else 10f) * visualSettings.glowIntensity * visualSettings.glowRadius * visualSettings.lyricsSize
@@ -1434,16 +1448,7 @@ private fun BackgroundVocalLineItem(
                 transformOrigin = TransformOrigin(side, 0.5f)
                 clip = false
                 compositingStrategy = CompositingStrategy.ModulateAlpha
-
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    renderEffect = if (animatedBlur > 0.4f) {
-                        RenderEffect
-                            .createBlurEffect(animatedBlur, animatedBlur, Shader.TileMode.DECAL)
-                            .asComposeRenderEffect()
-                    } else {
-                        null
-                    }
-                }
+                renderEffect = lineBlur(animatedBlur)
             }
             .padding(vertical = 2.dp),
     ) {
@@ -1637,6 +1642,10 @@ class NaturalCubicSpline(private val xs: FloatArray, private val ys: FloatArray)
     }
 }
 
+/** Less than any screen can show of the largest word, and as good as standing. */
+private const val SPRING_REST = 1e-5f
+private const val SPRING_STILL = 1e-4f
+
 /** Frame-rate independent closed-form damped spring. */
 class LyricSpring(initial: Float, private val frequency: Float, private val damping: Float) {
     private var position = initial
@@ -1667,6 +1676,12 @@ class LyricSpring(initial: Float, private val frequency: Float, private val damp
         } else {
             position = (velocity * dt + offset * (1f + w * dt)) * decay + goal
             velocity = (velocity - w * dt * (velocity + w * offset)) * decay
+        }
+        // Arrived, as far as anyone can see. Left to itself it only ever halves the
+        // rest, and a word sung long ago was still being drawn for it.
+        if (abs(position - goal) < SPRING_REST && abs(velocity) < SPRING_STILL) {
+            position = goal
+            velocity = 0f
         }
         return position
     }
@@ -1820,27 +1835,37 @@ private fun GlowGlyphText(
     blurPerGlow: Float,
 ) {
     val visualSettings = LocalLyricVisualSettings.current
-    val density = LocalDensity.current.density
     val glowStep by remember(anim) {
         derivedStateOf { (anim.glow.floatValue.coerceAtLeast(0f) * 20f).roundToInt() }
     }
-    if (glowStep > 0 && visualSettings.glowIntensity > 0f && visualSettings.glowRadius > 0f) {
-        val g = glowStep / 20f
-        Text(
-            text = text,
-            color = Color.Transparent,
-            softWrap = false,
-            style = style.copy(
-                shadow = Shadow(
-                    color = Color.White.copy(
-                        alpha = (g * alphaPerGlow * visualSettings.glowIntensity).coerceIn(0f, 1f),
+    if (visualSettings.glowIntensity <= 0f || visualSettings.glowRadius <= 0f) return
+    val measurer = rememberTextMeasurer(cacheSize = 1)
+    val glyphs = remember(measurer, text, style) { measurer.measure(text, style, softWrap = false) }
+    // Only drawn again as the glow grows and fades. As a text of its own it was
+    // composed, measured and laid out for each of the twenty steps, letter by letter.
+    Spacer(
+        Modifier
+            .layout { measurable, _ ->
+                val (width, height) = glyphs.size
+                val placeable = measurable.measure(Constraints.fixed(width, height))
+                layout(width, height) { placeable.place(0, 0) }
+            }
+            .drawBehind {
+                if (glowStep <= 0) return@drawBehind
+                val g = glowStep / 20f
+                drawText(
+                    glyphs,
+                    color = Color.Transparent,
+                    shadow = Shadow(
+                        color = Color.White.copy(
+                            alpha = (g * alphaPerGlow * visualSettings.glowIntensity).coerceIn(0f, 1f),
+                        ),
+                        offset = Offset.Zero,
+                        blurRadius = (blurBase + blurPerGlow * g) * density * visualSettings.glowRadius,
                     ),
-                    offset = Offset.Zero,
-                    blurRadius = (blurBase + blurPerGlow * g) * density * visualSettings.glowRadius,
-                ),
-            ),
-        )
-    }
+                )
+            },
+    )
 }
 
 private const val LEAD_BASE_FONT_SP = 38.4f
