@@ -3524,6 +3524,7 @@ private fun LyricsStage(
     // On a television the words' buttons stand where the lines end: in an app
     // laid out from the right they were over the beginning of every English one.
     val turned = Tv.active && songDirection != appDirection
+    @Composable
     fun BoxScope.beside(out: Dp, up: Dp): Modifier =
         if (turned) {
             Modifier.align(Alignment.BottomStart).padding(start = out, bottom = up)

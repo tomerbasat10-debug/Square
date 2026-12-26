@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -17,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
@@ -193,7 +195,16 @@ fun Modifier.tvWander(amount: State<Float>): Modifier {
     }
 }
 
-/** Gone as [amount] comes. Not drawn at all once it is. */
-fun Modifier.tvLeaves(amount: State<Float>): Modifier =
-    if (!Tv.active) this else graphicsLayer { alpha = 1f - amount.value }
+/**
+ * Gone as [amount] comes. Not drawn at all once it is: with nothing but the
+ * alpha at zero, every pane of glass in it was still blurred and bent again
+ * each time the room behind it drifted, for nobody to see.
+ */
+@Composable
+fun Modifier.tvLeaves(amount: State<Float>): Modifier {
+    if (!Tv.active) return this
+    val gone by remember(amount) { derivedStateOf { amount.value >= 1f } }
+    return graphicsLayer { alpha = 1f - amount.value }
+        .drawWithContent { if (!gone) drawContent() }
+}
 
