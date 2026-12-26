@@ -169,6 +169,7 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
+            dev.lelonio.square.ui.tv.TvAccess()
             dev.lelonio.square.ui.theme.ChosenTheme {
                 dev.lelonio.square.ui.tv.TvRoot {
                 SquareApp(
